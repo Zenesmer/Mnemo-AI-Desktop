@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.db.database import get_db
-from app.db.models import FlashcardDeck, Flashcard, Document, DocumentChunk
+from app.db.models import FlashcardDeck, Flashcard, Document, DocumentChunk, Topic
 from app.schemas.flashcard import (
     FlashcardGenerateRequest, FlashcardResponse, FlashcardDeckResponse, FlashcardReviewUpdate
 )
@@ -38,11 +38,33 @@ def generate_flashcard_deck(payload: FlashcardGenerateRequest, db: Session = Dep
     # 1. Fetch text material
     text_corpus = ""
     if payload.document_id:
+        document = db.query(Document).filter(Document.id == payload.document_id).first()
+        if not document:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected document not found.")
+        if payload.subject_id is not None and document.subject_id != payload.subject_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected document does not belong to that subject.")
+        if payload.topic_id is not None and document.topic_id != payload.topic_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected document does not belong to that topic.")
+        payload.subject_id = document.subject_id
+        payload.topic_id = document.topic_id
         chunks = db.query(DocumentChunk).filter(
             DocumentChunk.document_id == payload.document_id
         ).order_by(DocumentChunk.chunk_index.asc()).all()
         if not chunks:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected document has no extracted text.")
+        text_corpus = "\n\n".join(c.text_content for c in chunks)
+    elif payload.topic_id:
+        topic = db.query(Topic).filter(Topic.id == payload.topic_id).first()
+        if not topic:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected topic not found.")
+        if payload.subject_id is not None and topic.subject_id != payload.subject_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected topic does not belong to that subject.")
+        payload.subject_id = topic.subject_id
+        docs = db.query(Document).filter(Document.topic_id == topic.id).all()
+        doc_ids = [d.id for d in docs]
+        chunks = db.query(DocumentChunk).filter(DocumentChunk.document_id.in_(doc_ids)).limit(20).all()
+        if not chunks:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected topic has no documents.")
         text_corpus = "\n\n".join(c.text_content for c in chunks)
     elif payload.subject_id:
         docs = db.query(Document).filter(Document.subject_id == payload.subject_id).all()
@@ -119,4 +141,3 @@ def delete_deck(deck_id: int, db: Session = Depends(get_db)):
     db.delete(deck)
     db.commit()
     return None
-

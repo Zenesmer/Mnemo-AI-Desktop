@@ -6,11 +6,9 @@ import {
   Server,
   Database,
   BotMessageSquare,
-  KeyRound,
   RotateCw,
   Sun,
   Moon,
-  ExternalLink,
   CheckCircle2,
   AlertCircle
 } from "lucide-react";
@@ -52,7 +50,7 @@ export default function SettingsPage() {
         <div>
           <h2 style={{ fontSize: "1.3rem", fontWeight: 700 }}>System Settings & Diagnostics</h2>
           <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>
-            Monitor backend server status, database connections, and Google Gemini API readiness.
+            Monitor backend server status, database connections, and AI service readiness.
           </p>
         </div>
 
@@ -108,7 +106,9 @@ export default function SettingsPage() {
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span style={{ color: "var(--text-muted)" }}>Mode:</span>
               <span style={{ fontSize: "0.78rem" }}>
-                {dbData?.is_fallback ? "SQLite (Local fallback)" : "PostgreSQL"}
+                {dbData?.dialect === "sqlite"
+                  ? dbData.is_fallback ? "SQLite (Local fallback)" : "SQLite"
+                  : "PostgreSQL"}
               </span>
             </div>
           </div>
@@ -118,22 +118,20 @@ export default function SettingsPage() {
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
             <BotMessageSquare size={20} color="var(--warning)" />
-            <h3 style={{ fontSize: "1rem", fontWeight: 700 }}>Google Gemini AI</h3>
+            <h3 style={{ fontSize: "1rem", fontWeight: 700 }}>AI Study Services</h3>
           </div>
           <div style={{ fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: "8px" }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "var(--text-muted)" }}>API Key:</span>
+              <span style={{ color: "var(--text-muted)" }}>Service status:</span>
               <strong style={{ color: aiData?.gemini_api_configured ? "var(--success)" : "var(--warning)" }}>
                 {aiData?.gemini_api_configured ? "CONFIGURED" : "NOT SET"}
               </strong>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "var(--text-muted)" }}>Model:</span>
-              <span style={{ fontSize: "0.8rem" }}>{aiData?.gemini_model || "gemini-2.5-flash"}</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: "var(--text-muted)" }}>Embeddings:</span>
-              <span style={{ fontSize: "0.8rem" }}>{aiData?.embedding_model || "text-embedding-004"}</span>
+              <span style={{ color: "var(--text-muted)" }}>Text and study tools:</span>
+              <span style={{ fontSize: "0.8rem" }}>
+                {aiData?.gemini_api_configured ? "Available" : "Needs configuration"}
+              </span>
             </div>
           </div>
         </div>
@@ -165,34 +163,6 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Setup Instructions for Gemini API Key */}
-      <div className="card" style={{ borderLeft: "4px solid var(--primary)" }}>
-        <h3 className="card-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <KeyRound size={18} />
-          <span>Configuring Your Google Gemini API Key</span>
-        </h3>
-        <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.6, marginTop: "8px" }}>
-          To enable live source-grounded answers, AI summaries, and automated quiz generation:
-        </p>
-        <ol style={{ paddingLeft: "20px", marginTop: "12px", fontSize: "0.85rem", lineHeight: 1.7, color: "var(--text-primary)" }}>
-          <li>
-            Get a free Gemini API key from{" "}
-            <a href="https://aistudio.google.com/" target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>
-              Google AI Studio <ExternalLink size={12} style={{ display: "inline" }} />
-            </a>.
-          </li>
-          <li>
-            Open your backend configuration file at <code>backend/.env</code> in VS Code.
-          </li>
-          <li>
-            Set <code>GEMINI_API_KEY=your_actual_api_key_here</code>.
-          </li>
-          <li>
-            Restart the FastAPI server. Click <strong>"Run Diagnostics"</strong> above to confirm.
-          </li>
-        </ol>
-      </div>
-
       {/* Setup Instructions for PostgreSQL */}
       <div className="card" style={{ borderLeft: "4px solid var(--success)" }}>
         <h3 className="card-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -219,4 +189,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-

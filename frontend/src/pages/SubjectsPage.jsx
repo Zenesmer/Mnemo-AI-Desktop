@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
-import { Plus, Trash2, Folder, BookOpen, Layers, X, Tag } from "lucide-react";
+import { Plus, Trash2, Folder, BookOpen, Layers, X, Tag, Upload } from "lucide-react";
 
 const PRESET_COLORS = ["#4f46e5", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#ef4444"];
 
 export default function SubjectsPage() {
   const { showToast } = useApp();
+  const navigate = useNavigate();
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -58,12 +60,12 @@ export default function SubjectsPage() {
   };
 
   const handleDeleteSubject = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete '${name}' and all associated materials?`)) {
+    if (!window.confirm(`Delete '${name}'? Documents and study records will be kept in the library without this subject.`)) {
       return;
     }
     try {
       await api.deleteSubject(id);
-      showToast("Subject deleted.", "info");
+      showToast("Subject deleted. Documents and study records were preserved.", "info");
       loadSubjects();
     } catch (err) {
       showToast(err.message, "error");
@@ -202,6 +204,22 @@ export default function SubjectsPage() {
                         }}
                       >
                         {t.name}
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/documents?subject_id=${sub.id}&topic_id=${t.id}&upload=1`)}
+                          aria-label={`Upload material to ${t.name}`}
+                          title={`Upload material to ${t.name}`}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            cursor: "pointer",
+                            color: "var(--primary)",
+                            display: "flex",
+                            alignItems: "center",
+                          }}
+                        >
+                          <Upload size={12} />
+                        </button>
                         <button
                           onClick={() => handleDeleteTopic(t.id)}
                           style={{
@@ -382,4 +400,3 @@ export default function SubjectsPage() {
     </div>
   );
 }
-

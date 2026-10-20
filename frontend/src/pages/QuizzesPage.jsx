@@ -117,7 +117,7 @@ export default function QuizzesPage() {
 
     try {
       setGenerating(true);
-      showToast("Gemini is generating practice questions...", "info");
+      showToast("Creating practice questions from your selected material...", "info");
       const newQuiz = await api.generateQuiz({
         title: quizTitle.trim(),
         document_id: selectedDocId ? parseInt(selectedDocId) : null,
@@ -624,4 +624,3 @@ export default function QuizzesPage() {
     </div>
   );
 }
-

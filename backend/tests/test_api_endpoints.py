@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
@@ -67,3 +69,26 @@ def test_create_and_get_subject(client):
     assert list_res.status_code == 200
     names = [s["name"] for s in list_res.json()]
     assert "CSE 299 Software Engineering" in names
+
+def test_upload_rejects_topic_from_another_subject(client):
+    test_id = uuid.uuid4().hex
+    first = client.post("/api/subjects", json={"name": f"Upload scope one {test_id}"})
+    second = client.post("/api/subjects", json={"name": f"Upload scope two {test_id}"})
+    assert first.status_code == 201
+    assert second.status_code == 201
+    topic = client.post(
+        f"/api/subjects/{first.json()['id']}/topics",
+        json={"name": f"Scope topic {test_id}"},
+    )
+    assert topic.status_code == 201
+
+    response = client.post(
+        "/api/documents/upload",
+        data={
+            "subject_id": str(second.json()["id"]),
+            "topic_id": str(topic.json()["id"]),
+        },
+        files={"file": ("notes.txt", b"sample notes", "text/plain")},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "The selected topic does not belong to the selected subject."

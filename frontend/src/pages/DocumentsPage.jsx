@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
@@ -20,16 +20,23 @@ import {
 
 export default function DocumentsPage() {
   const { showToast } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [documents, setDocuments] = useState([]);
   const [subjects, setSubjects] = useState([]);
-  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState("");
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState(() => searchParams.get("subject_id") || "");
   const [loading, setLoading] = useState(true);
 
   // Upload state
   const [uploadFile, setUploadFile] = useState(null);
-  const [uploadSubjectId, setUploadSubjectId] = useState("");
+  const [uploadSubjectId, setUploadSubjectId] = useState(() => searchParams.get("subject_id") || "");
+  const [uploadTopicId, setUploadTopicId] = useState(() => searchParams.get("topic_id") || "");
   const [isUploading, setIsUploading] = useState(false);
-  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(() => searchParams.get("upload") === "1");
+
+  const closeUploadModal = () => {
+    setShowUploadModal(false);
+    setSearchParams({});
+  };
 
   const loadData = async () => {
     try {
@@ -63,6 +70,9 @@ export default function DocumentsPage() {
     if (uploadSubjectId) {
       formData.append("subject_id", uploadSubjectId);
     }
+    if (uploadTopicId) {
+      formData.append("topic_id", uploadTopicId);
+    }
 
     try {
       setIsUploading(true);
@@ -71,7 +81,8 @@ export default function DocumentsPage() {
       showToast("Document indexed and ready for study!", "success");
       setUploadFile(null);
       setUploadSubjectId("");
-      setShowUploadModal(false);
+      setUploadTopicId("");
+      closeUploadModal();
       loadData();
     } catch (err) {
       showToast(err.message, "error");
@@ -201,7 +212,7 @@ export default function DocumentsPage() {
 
               {/* Status and Subject Tags */}
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                {doc.subject_name && (
+                {doc.subject_name ? (
                   <span
                     style={{
                       fontSize: "0.8rem",
@@ -214,7 +225,10 @@ export default function DocumentsPage() {
                   >
                     {doc.subject_name}
                   </span>
+                ) : (
+                  <span className="status-pill">Independent material</span>
                 )}
+                {doc.topic_name && <span className="status-pill">{doc.topic_name}</span>}
 
                 <span
                   style={{
@@ -280,7 +294,7 @@ export default function DocumentsPage() {
 
       {/* Upload Modal */}
       {showUploadModal && (
-        <div className="modal-overlay" onClick={() => !isUploading && setShowUploadModal(false)}>
+        <div className="modal-overlay" onClick={() => !isUploading && closeUploadModal()}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "8px" }}>
               Upload Study Material
@@ -313,7 +327,10 @@ export default function DocumentsPage() {
                 </label>
                 <select
                   value={uploadSubjectId}
-                  onChange={(e) => setUploadSubjectId(e.target.value)}
+                  onChange={(e) => {
+                    setUploadSubjectId(e.target.value);
+                    setUploadTopicId("");
+                  }}
                   className="select"
                 >
                   <option value="">No subject (General material)</option>
@@ -325,11 +342,32 @@ export default function DocumentsPage() {
                 </select>
               </div>
 
+              <div>
+                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "6px" }}>
+                  Topic (Optional)
+                </label>
+                <select
+                  value={uploadTopicId}
+                  onChange={(e) => setUploadTopicId(e.target.value)}
+                  className="select"
+                  disabled={!uploadSubjectId}
+                >
+                  <option value="">No topic</option>
+                  {subjects
+                    .find((subject) => String(subject.id) === uploadSubjectId)
+                    ?.topics.map((topic) => (
+                      <option key={topic.id} value={topic.id}>
+                        {topic.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "12px" }}>
                 <button
                   type="button"
                   disabled={isUploading}
-                  onClick={() => setShowUploadModal(false)}
+                  onClick={closeUploadModal}
                   className="btn btn-secondary"
                 >
                   Cancel
@@ -345,4 +383,3 @@ export default function DocumentsPage() {
     </div>
   );
 }
-

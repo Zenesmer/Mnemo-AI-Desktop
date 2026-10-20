@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
@@ -9,28 +9,60 @@ import {
   Coffee,
   Brain,
   CheckCircle,
-  Clock,
   Sparkles
 } from "lucide-react";
 
 const MODES = {
-  focus: { label: "Deep Focus", minutes: 25, icon: Brain },
-  shortBreak: { label: "Short Break", minutes: 5, icon: Coffee },
-  longBreak: { label: "Long Break", minutes: 15, icon: Sparkles },
+  focus: { label: "Deep Focus", icon: Brain },
+  shortBreak: { label: "Short Break", icon: Coffee },
+  longBreak: { label: "Long Break", icon: Sparkles },
 };
+
+const DEFAULT_PREFERENCES = {
+  focus: 25,
+  shortBreak: 5,
+  longBreak: 15,
+  sessionsBeforeLongBreak: 4,
+};
+
+function loadPreferences() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("mnemo_pomodoro_preferences") || "{}");
+    return {
+      focus: Number.isInteger(stored.focus) && stored.focus >= 1 && stored.focus <= 180 ? stored.focus : DEFAULT_PREFERENCES.focus,
+      shortBreak: Number.isInteger(stored.shortBreak) && stored.shortBreak >= 1 && stored.shortBreak <= 60 ? stored.shortBreak : DEFAULT_PREFERENCES.shortBreak,
+      longBreak: Number.isInteger(stored.longBreak) && stored.longBreak >= 1 && stored.longBreak <= 60 ? stored.longBreak : DEFAULT_PREFERENCES.longBreak,
+      sessionsBeforeLongBreak:
+        Number.isInteger(stored.sessionsBeforeLongBreak) &&
+        stored.sessionsBeforeLongBreak >= 2 &&
+        stored.sessionsBeforeLongBreak <= 8
+          ? stored.sessionsBeforeLongBreak
+          : DEFAULT_PREFERENCES.sessionsBeforeLongBreak,
+    };
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
 
 export default function PomodoroPage() {
   const { showToast } = useApp();
+  const [preferences, setPreferences] = useState(loadPreferences);
   const [mode, setMode] = useState("focus");
-  const [totalSeconds, setTotalSeconds] = useState(MODES.focus.minutes * 60);
-  const [remainingSeconds, setRemainingSeconds] = useState(MODES.focus.minutes * 60);
+  const [totalSeconds, setTotalSeconds] = useState(preferences.focus * 60);
+  const [remainingSeconds, setRemainingSeconds] = useState(preferences.focus * 60);
   const [isActive, setIsActive] = useState(false);
   const [targetTime, setTargetTime] = useState(null);
+  const [completedFocusSessions, setCompletedFocusSessions] = useState(0);
+  const completionHandler = useRef(null);
 
   // Subject association
   const [subjects, setSubjects] = useState([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
   const [sessions, setSessions] = useState([]);
+
+  useEffect(() => {
+    localStorage.setItem("mnemo_pomodoro_preferences", JSON.stringify(preferences));
+  }, [preferences]);
 
   useEffect(() => {
     async function loadData() {
@@ -42,7 +74,7 @@ export default function PomodoroPage() {
         setSubjects(subs);
         setSessions(sess);
       } catch (err) {
-        showToast("Failed to load study sessions", "error");
+        showToast(err.message || "Failed to load study sessions", "error");
       }
     }
     loadData();
@@ -62,7 +94,7 @@ export default function PomodoroPage() {
           setRemainingSeconds(0);
           setIsActive(false);
           setTargetTime(null);
-          handleSessionComplete();
+          completionHandler.current?.();
         } else {
           setRemainingSeconds(diff);
         }
@@ -74,21 +106,28 @@ export default function PomodoroPage() {
     return () => clearInterval(interval);
   }, [isActive, targetTime]);
 
+  const secondsForMode = (newMode) => preferences[newMode] * 60;
+
   const handleModeChange = (newMode) => {
     setMode(newMode);
     setIsActive(false);
     setTargetTime(null);
-    const secs = MODES[newMode].minutes * 60;
+    const secs = secondsForMode(newMode);
     setTotalSeconds(secs);
     setRemainingSeconds(secs);
   };
 
   const handleStart = () => {
+    const seconds = remainingSeconds > 0 ? remainingSeconds : totalSeconds;
+    setRemainingSeconds(seconds);
     setIsActive(true);
-    setTargetTime(Date.now() + remainingSeconds * 1000);
+    setTargetTime(Date.now() + seconds * 1000);
   };
 
   const handlePause = () => {
+    if (targetTime) {
+      setRemainingSeconds(Math.max(0, Math.ceil((targetTime - Date.now()) / 1000)));
+    }
     setIsActive(false);
     setTargetTime(null);
   };
@@ -100,14 +139,26 @@ export default function PomodoroPage() {
   };
 
   const handleSessionComplete = async () => {
-    showToast(`Time is up! Finished ${MODES[mode].label}.`, "success");
+    const completedMode = mode;
+    showToast(`Time is up! Finished ${MODES[completedMode].label}.`, "success");
+    let nextFocusCount = completedFocusSessions;
+
+    if (completedMode === "focus") {
+      nextFocusCount += 1;
+      setCompletedFocusSessions(nextFocusCount);
+    }
+
+    const nextMode = completedMode === "focus"
+      ? nextFocusCount % preferences.sessionsBeforeLongBreak === 0 ? "longBreak" : "shortBreak"
+      : "focus";
+    handleModeChange(nextMode);
 
     // Only persist focus study blocks
-    if (mode === "focus") {
+    if (completedMode === "focus") {
       try {
         await api.recordStudySession({
           subject_id: selectedSubjectId ? parseInt(selectedSubjectId) : null,
-          duration_minutes: MODES.focus.minutes,
+          duration_minutes: preferences.focus,
           session_type: "pomodoro",
           notes: "Completed Pomodoro focus block",
         });
@@ -120,6 +171,29 @@ export default function PomodoroPage() {
     }
   };
 
+  useEffect(() => {
+    completionHandler.current = handleSessionComplete;
+  });
+
+  const handleSkip = () => {
+    handleModeChange(mode === "focus" ? "shortBreak" : "focus");
+  };
+
+  const updatePreference = (name, rawValue) => {
+    const value = Number(rawValue);
+    const maxValue = name === "focus" ? 180 : name === "sessionsBeforeLongBreak" ? 8 : 60;
+    const minValue = name === "sessionsBeforeLongBreak" ? 2 : 1;
+    if (!Number.isInteger(value) || value < minValue || value > maxValue) return;
+
+    const updated = { ...preferences, [name]: value };
+    setPreferences(updated);
+    if (name === mode && !isActive && remainingSeconds === totalSeconds) {
+      const seconds = value * 60;
+      setTotalSeconds(seconds);
+      setRemainingSeconds(seconds);
+    }
+  };
+
   const minutes = Math.floor(remainingSeconds / 60);
   const seconds = remainingSeconds % 60;
   const progressPercent = ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
@@ -128,7 +202,10 @@ export default function PomodoroPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "800px", margin: "0 auto" }}>
       {/* Top Header */}
       <div style={{ textAlign: "center" }}>
-        <h2 style={{ fontSize: "1.5rem", fontWeight: 700 }}>Pomodoro Study Timer</h2>
+        <h2 style={{ fontSize: "1.5rem", fontWeight: 700, display: "flex", justifyContent: "center", alignItems: "center", gap: "8px" }}>
+          <Timer size={22} aria-hidden="true" />
+          Pomodoro Study Timer
+        </h2>
         <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>
           Boost focus and reduce academic fatigue using structured study and break intervals.
         </p>
@@ -163,6 +240,8 @@ export default function PomodoroPage() {
                 key={key}
                 type="button"
                 onClick={() => handleModeChange(key)}
+                disabled={isActive}
+                aria-pressed={isSelected}
                 className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
                 style={{
                   borderRadius: "var(--radius-full)",
@@ -193,12 +272,26 @@ export default function PomodoroPage() {
           </div>
 
           <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", fontWeight: 600 }}>
-            {isActive ? "FOCUS IN PROGRESS" : remainingSeconds === 0 ? "SESSION COMPLETE" : "PAUSED"}
+            {isActive
+              ? `${MODES[mode].label.toUpperCase()} IN PROGRESS`
+              : remainingSeconds === 0
+                ? "SESSION COMPLETE"
+                : remainingSeconds < totalSeconds
+                  ? "PAUSED"
+                  : "READY WHEN YOU ARE"}
+          </div>
+          <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "8px" }}>
+            Focus session {completedFocusSessions % preferences.sessionsBeforeLongBreak + 1} of {preferences.sessionsBeforeLongBreak}
           </div>
         </div>
 
         {/* Progress Bar */}
         <div
+          role="progressbar"
+          aria-label="Timer progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progressPercent)}
           style={{
             height: "8px",
             width: "100%",
@@ -209,11 +302,11 @@ export default function PomodoroPage() {
           }}
         >
           <div
+            className="timer-progress-fill"
             style={{
               height: "100%",
               width: `${progressPercent}%`,
-              backgroundColor: "var(--primary)",
-              transition: "width 0.4s ease",
+              backgroundColor: mode === "focus" ? "var(--primary)" : "var(--success)",
             }}
           />
         </div>
@@ -240,9 +333,12 @@ export default function PomodoroPage() {
               style={{ padding: "12px 36px", fontSize: "1rem" }}
             >
               <Play size={20} />
-              <span>Start Focus</span>
+              <span>{remainingSeconds < totalSeconds ? "Resume" : "Start"}</span>
             </button>
           )}
+          <button onClick={handleSkip} className="btn btn-secondary" title="Skip to the next phase">
+            <span>Skip</span>
+          </button>
         </div>
 
         {/* Associate with Subject */}
@@ -264,6 +360,39 @@ export default function PomodoroPage() {
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="card">
+        <h3 className="card-title">Timer Durations</h3>
+        <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginBottom: "16px" }}>
+          Set each phase in minutes. Focus can be 1-180 minutes, breaks 1-60 minutes, and long breaks every 2-8 focus sessions.
+        </p>
+        <div className="grid-4">
+          {[
+            ["focus", "Focus", 180],
+            ["shortBreak", "Short break", 60],
+            ["longBreak", "Long break", 60],
+            ["sessionsBeforeLongBreak", "Focus sessions", 8],
+          ].map(([key, label, max]) => (
+            <label key={key} style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+              {label}
+              <input
+                className="input"
+                type="number"
+                min={key === "sessionsBeforeLongBreak" ? 2 : 1}
+                max={max}
+                step="1"
+                value={preferences[key]}
+                disabled={isActive}
+                onChange={(event) => updatePreference(key, event.target.value)}
+                aria-label={key === "sessionsBeforeLongBreak" ? "Focus sessions before a long break" : `${label} duration in minutes`}
+              />
+            </label>
+          ))}
+        </div>
+        <p style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginTop: "10px" }}>
+          Pause the timer before changing durations. Preferences are saved on this device.
+        </p>
       </div>
 
       {/* Completed Study Sessions */}
@@ -308,4 +437,3 @@ export default function PomodoroPage() {
     </div>
   );
 }
-

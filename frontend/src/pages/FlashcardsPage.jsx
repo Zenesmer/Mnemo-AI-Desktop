@@ -111,7 +111,7 @@ export default function FlashcardsPage() {
 
     try {
       setGenerating(true);
-      showToast("Gemini is extracting high-yield flashcards...", "info");
+      showToast("Creating flashcards from your selected material...", "info");
       const newDeck = await api.generateFlashcards({
         title: deckTitle.trim(),
         document_id: selectedDocId ? parseInt(selectedDocId) : null,
@@ -285,6 +285,15 @@ export default function FlashcardsPage() {
               {/* The Interactive Flip Card */}
               <div
                 onClick={() => setIsFlipped((prev) => !prev)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    setIsFlipped((prev) => !prev);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label={isFlipped ? "Show question" : "Reveal answer"}
                 style={{
                   height: "300px",
                   backgroundColor: "var(--bg-card)",
@@ -298,7 +307,7 @@ export default function FlashcardsPage() {
                   textAlign: "center",
                   cursor: "pointer",
                   boxShadow: "var(--shadow-md)",
-                  transition: "all 0.25s ease",
+                  transition: "transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease",
                   userSelect: "none",
                 }}
               >
@@ -312,7 +321,7 @@ export default function FlashcardsPage() {
                   </span>
                 </div>
 
-                <div style={{ fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.6, color: "var(--text-primary)" }}>
+                <div key={`${currentCard.id}-${isFlipped}`} className="flashcard-content" style={{ fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.6, color: "var(--text-primary)" }}>
                   {isFlipped ? currentCard.back : currentCard.front}
                 </div>
 
@@ -465,7 +474,7 @@ export default function FlashcardsPage() {
                   Cancel
                 </button>
                 <button type="submit" disabled={generating} className="btn btn-primary">
-                  {generating ? "Generating with Gemini..." : "Generate Deck"}
+                  {generating ? "Creating deck..." : "Generate Deck"}
                 </button>
               </div>
             </form>
@@ -475,4 +484,3 @@ export default function FlashcardsPage() {
     </div>
   );
 }
-

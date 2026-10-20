@@ -19,11 +19,11 @@ class Subject(Base):
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
     topics = relationship("Topic", back_populates="subject", cascade="all, delete-orphan")
-    documents = relationship("Document", back_populates="subject", cascade="all, delete-orphan")
-    decks = relationship("FlashcardDeck", back_populates="subject", cascade="all, delete-orphan")
-    quizzes = relationship("Quiz", back_populates="subject", cascade="all, delete-orphan")
-    tasks = relationship("StudyTask", back_populates="subject", cascade="all, delete-orphan")
-    study_sessions = relationship("StudySession", back_populates="subject", cascade="all, delete-orphan")
+    documents = relationship("Document", back_populates="subject")
+    decks = relationship("FlashcardDeck", back_populates="subject")
+    quizzes = relationship("Quiz", back_populates="subject")
+    tasks = relationship("StudyTask", back_populates="subject")
+    study_sessions = relationship("StudySession", back_populates="subject")
 
 
 class Topic(Base):
@@ -261,4 +261,3 @@ class StudySession(Base):
     completed_at = Column(DateTime, default=utcnow)
 
     subject = relationship("Subject", back_populates="study_sessions")
-

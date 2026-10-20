@@ -46,7 +46,7 @@ export default function SummariesPage() {
 
     try {
       setGenerating(true);
-      showToast("Generating comprehensive summary with Gemini...", "info");
+      showToast("Creating a summary from your selected material...", "info");
       const result = await api.generateSummary({
         document_id: parseInt(selectedDocId),
         summary_type: summaryType,
@@ -268,4 +268,3 @@ export default function SummariesPage() {
     </div>
   );
 }
-

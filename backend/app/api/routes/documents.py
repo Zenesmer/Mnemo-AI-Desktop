@@ -73,8 +73,20 @@ async def upload_document(
             detail=f"Unsupported file format '{ext}'. Allowed formats are: {', '.join(ALLOWED_EXTENSIONS)}"
         )
 
-    # 2. Check subject if provided
-    if subject_id:
+    # 2. Validate that the selected topic belongs to the selected subject.
+    topic = None
+    if topic_id is not None:
+        topic = db.query(Topic).filter(Topic.id == topic_id).first()
+        if not topic:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Specified topic not found.")
+        if subject_id is not None and topic.subject_id != subject_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The selected topic does not belong to the selected subject."
+            )
+        subject_id = topic.subject_id
+
+    if subject_id is not None:
         subject = db.query(Subject).filter(Subject.id == subject_id).first()
         if not subject:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Specified subject not found.")
@@ -190,4 +202,3 @@ def delete_document(document_id: int, db: Session = Depends(get_db)):
     db.delete(doc)
     db.commit()
     return None
-
