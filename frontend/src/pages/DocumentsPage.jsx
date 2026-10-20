@@ -1,0 +1,348 @@
+import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../services/api";
+import { useApp } from "../context/AppContext";
+import {
+  Upload,
+  FileText,
+  FileCode,
+  FileSpreadsheet,
+  Trash2,
+  BookOpen,
+  Sparkles,
+  BotMessageSquare,
+  AlertCircle,
+  CheckCircle,
+  Clock,
+  Filter,
+  Plus
+} from "lucide-react";
+
+export default function DocumentsPage() {
+  const { showToast } = useApp();
+  const [documents, setDocuments] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  // Upload state
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadSubjectId, setUploadSubjectId] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [docs, subs] = await Promise.all([
+        api.getDocuments(selectedSubjectFilter || null),
+        api.getSubjects(),
+      ]);
+      setDocuments(docs);
+      setSubjects(subs);
+    } catch (err) {
+      showToast(err.message || "Failed to load documents", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [selectedSubjectFilter]);
+
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    if (!uploadFile) {
+      showToast("Please choose a file to upload.", "error");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", uploadFile);
+    if (uploadSubjectId) {
+      formData.append("subject_id", uploadSubjectId);
+    }
+
+    try {
+      setIsUploading(true);
+      showToast("Uploading and processing document...", "info");
+      await api.uploadDocument(formData);
+      showToast("Document indexed and ready for study!", "success");
+      setUploadFile(null);
+      setUploadSubjectId("");
+      setShowUploadModal(false);
+      loadData();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleDelete = async (id, name) => {
+    if (!window.confirm(`Delete '${name}' and its vector retrieval embeddings?`)) {
+      return;
+    }
+    try {
+      await api.deleteDocument(id);
+      showToast("Document deleted successfully.", "info");
+      loadData();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+
+  const formatBytes = (bytes) => {
+    if (!bytes || bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+      {/* Top action bar */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <h2 style={{ fontSize: "1.3rem", fontWeight: 700 }}>Document Library</h2>
+          <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>
+            Upload syllabus, lecture notes, textbook chapters, and assignments (PDF, DOCX, TXT).
+          </p>
+        </div>
+
+        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+          {/* Subject Filter */}
+          <select
+            value={selectedSubjectFilter}
+            onChange={(e) => setSelectedSubjectFilter(e.target.value)}
+            className="select"
+            style={{ width: "200px" }}
+          >
+            <option value="">All Subjects</option>
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <button onClick={() => setShowUploadModal(true)} className="btn btn-primary">
+            <Upload size={16} />
+            <span>Upload Document</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Document List */}
+      {loading ? (
+        <p style={{ color: "var(--text-muted)" }}>Loading documents...</p>
+      ) : documents.length === 0 ? (
+        <div className="card" style={{ textAlign: "center", padding: "60px 20px" }}>
+          <FileText size={48} color="var(--text-muted)" style={{ margin: "0 auto 16px" }} />
+          <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "8px" }}>
+            No documents uploaded yet
+          </h3>
+          <p style={{ color: "var(--text-secondary)", maxWidth: "420px", margin: "0 auto 20px", fontSize: "0.9rem" }}>
+            Upload your lecture slides, class notes, or handouts to enable AI study questions, summaries, and flashcards.
+          </p>
+          <button onClick={() => setShowUploadModal(true)} className="btn btn-primary">
+            <Upload size={16} />
+            <span>Upload First Document</span>
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          {documents.map((doc) => (
+            <div
+              key={doc.id}
+              className="card"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "16px 24px",
+                flexWrap: "wrap",
+                gap: "16px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "16px", minWidth: "260px" }}>
+                <div
+                  style={{
+                    width: "42px",
+                    height: "42px",
+                    borderRadius: "var(--radius-md)",
+                    backgroundColor: "rgba(79, 70, 229, 0.1)",
+                    color: "var(--primary)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <FileText size={22} />
+                </div>
+                <div>
+                  <h4 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                    {doc.original_name}
+                  </h4>
+                  <div style={{ display: "flex", gap: "12px", alignItems: "center", marginTop: "4px", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                    <span>{doc.file_type.toUpperCase()}</span>
+                    <span>•</span>
+                    <span>{formatBytes(doc.file_size)}</span>
+                    <span>•</span>
+                    <span>{doc.total_pages} {doc.total_pages === 1 ? "page" : "pages"}</span>
+                    <span>•</span>
+                    <span>{doc.total_chunks} vector chunks</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Status and Subject Tags */}
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                {doc.subject_name && (
+                  <span
+                    style={{
+                      fontSize: "0.8rem",
+                      backgroundColor: "var(--primary-light)",
+                      color: "var(--primary-text)",
+                      padding: "4px 10px",
+                      borderRadius: "var(--radius-full)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {doc.subject_name}
+                  </span>
+                )}
+
+                <span
+                  style={{
+                    fontSize: "0.78rem",
+                    padding: "4px 8px",
+                    borderRadius: "var(--radius-sm)",
+                    fontWeight: 600,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    backgroundColor:
+                      doc.status === "ready"
+                        ? "var(--success-light)"
+                        : doc.status === "failed"
+                        ? "var(--danger-light)"
+                        : "var(--warning-light)",
+                    color:
+                      doc.status === "ready"
+                        ? "var(--success-text)"
+                        : doc.status === "failed"
+                        ? "var(--danger-text)"
+                        : "var(--warning-text)",
+                  }}
+                >
+                  {doc.status === "ready" ? <CheckCircle size={12} /> : <Clock size={12} />}
+                  {doc.status.toUpperCase()}
+                </span>
+              </div>
+
+              {/* Action Buttons */}
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <Link
+                  to={`/documents/${doc.id}`}
+                  className="btn btn-secondary btn-sm"
+                  title="Read and highlight text"
+                >
+                  <BookOpen size={14} />
+                  <span>Read</span>
+                </Link>
+
+                <Link
+                  to={`/chat?document_id=${doc.id}`}
+                  className="btn btn-secondary btn-sm"
+                  title="Ask AI questions about this document"
+                >
+                  <BotMessageSquare size={14} />
+                  <span>Ask AI</span>
+                </Link>
+
+                <button
+                  onClick={() => handleDelete(doc.id, doc.original_name)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ color: "var(--danger)" }}
+                  title="Delete document and vector index"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Upload Modal */}
+      {showUploadModal && (
+        <div className="modal-overlay" onClick={() => !isUploading && setShowUploadModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "8px" }}>
+              Upload Study Material
+            </h3>
+            <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "20px" }}>
+              Documents are automatically processed, chunked, and embedded into the ChromaDB vector database with page numbers preserved.
+            </p>
+
+            <form onSubmit={handleUpload} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "6px" }}>
+                  Select File (PDF, DOCX, TXT) *
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept=".pdf,.docx,.txt"
+                  onChange={(e) => setUploadFile(e.target.files[0])}
+                  className="input"
+                  style={{ cursor: "pointer" }}
+                />
+                <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "4px" }}>
+                  Max size: 25MB. PDF text must be selectable (scanned PDFs without OCR are not supported).
+                </p>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "6px" }}>
+                  Associate with Subject (Recommended)
+                </label>
+                <select
+                  value={uploadSubjectId}
+                  onChange={(e) => setUploadSubjectId(e.target.value)}
+                  className="select"
+                >
+                  <option value="">No subject (General material)</option>
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "12px" }}>
+                <button
+                  type="button"
+                  disabled={isUploading}
+                  onClick={() => setShowUploadModal(false)}
+                  className="btn btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={isUploading} className="btn btn-primary">
+                  {isUploading ? "Extracting & Embedding..." : "Upload & Index"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
