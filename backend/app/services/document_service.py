@@ -72,6 +72,7 @@ class DocumentService:
                         })
                         current_paragraphs = []
                     current_section = text
+                    current_paragraphs.append(text)
                 else:
                     current_paragraphs.append(text)
 
@@ -161,6 +162,11 @@ class DocumentService:
         """
         Splits extracted pages into overlapping chunks while preserving page numbers and section metadata.
         """
+        if chunk_size <= 0:
+            raise ValueError("chunk_size must be greater than zero.")
+        if chunk_overlap < 0 or chunk_overlap >= chunk_size:
+            raise ValueError("chunk_overlap must be between zero and chunk_size - 1.")
+
         chunks = []
         chunk_index = 0
 
@@ -220,9 +226,16 @@ class DocumentService:
                 if end >= len(text):
                     break
                 
-                start = end - chunk_overlap
-                if start <= 0 or start >= end:
-                    start = end
+                next_start = max(start + 1, end - chunk_overlap)
+                while (
+                    next_start < end
+                    and next_start > 0
+                    and not text[next_start - 1].isspace()
+                    and not text[next_start].isspace()
+                ):
+                    next_start += 1
+                while next_start < end and text[next_start].isspace():
+                    next_start += 1
+                start = next_start
 
         return chunks
-

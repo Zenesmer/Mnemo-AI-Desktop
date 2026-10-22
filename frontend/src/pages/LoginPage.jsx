@@ -128,7 +128,8 @@ export default function LoginPage() {
                 ease: "easeInOut",
               }}
             >
-              M<span>✧</span>
+              <img src="/mnemo-logo.png" alt="" className="decoration-logo" />
+              <span aria-hidden="true">✧</span>
             </motion.div>
           </div>
         </motion.section>

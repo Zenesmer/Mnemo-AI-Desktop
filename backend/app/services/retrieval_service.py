@@ -1,4 +1,5 @@
 import logging
+from threading import Lock
 from typing import List, Dict, Any, Optional
 import chromadb
 from app.core.config import settings
@@ -7,10 +8,14 @@ from app.services.embedding_service import embedding_service
 logger = logging.getLogger(__name__)
 
 class RetrievalService:
+    EMBEDDING_VERSION = 2
+
     def __init__(self):
         self.chroma_path = settings.CHROMA_PATH
         self._client = None
         self._collection = None
+        self._legacy_index_checked = False
+        self._migration_lock = Lock()
 
     def _get_collection(self):
         if self._collection is None:
@@ -53,6 +58,8 @@ class RetrievalService:
                 "page_number": chunk.get("page", 1),
                 "section_title": chunk.get("section", "") or "",
                 "source_filename": source_filename,
+                "embedding_model": embedding_service.model,
+                "embedding_version": self.EMBEDDING_VERSION,
             }
             if subject_id is not None:
                 meta["subject_id"] = subject_id
@@ -62,8 +69,8 @@ class RetrievalService:
         # Generate embeddings
         embeddings = embedding_service.embed_texts(documents)
 
-        # Add to Chroma
-        collection.add(
+        # Upsert makes indexing safe to retry after a partial document-processing failure.
+        collection.upsert(
             ids=ids,
             embeddings=embeddings,
             documents=documents,
@@ -72,6 +79,51 @@ class RetrievalService:
 
         logger.info(f"Successfully indexed {len(ids)} chunks into ChromaDB for document {document_id}")
         return ids
+
+    def _reindex_legacy_embeddings(self, collection) -> None:
+        """
+        Replace legacy hash vectors with semantic vectors the first time they are queried.
+        """
+        if self._legacy_index_checked:
+            return
+
+        with self._migration_lock:
+            if self._legacy_index_checked:
+                return
+
+            records = collection.get(include=["documents", "metadatas"])
+            ids = records.get("ids") or []
+            documents = records.get("documents") or []
+            metadatas = records.get("metadatas") or []
+            if not (len(ids) == len(documents) == len(metadatas)):
+                raise ValueError("ChromaDB returned incomplete document chunk data for reindexing.")
+
+            legacy_indexes = [
+                index
+                for index, metadata in enumerate(metadatas)
+                if (metadata or {}).get("embedding_model") != embedding_service.model
+                or (metadata or {}).get("embedding_version") != self.EMBEDDING_VERSION
+            ]
+            if not legacy_indexes:
+                self._legacy_index_checked = True
+                return
+
+            legacy_ids = [ids[index] for index in legacy_indexes]
+            legacy_documents = [documents[index] for index in legacy_indexes]
+            legacy_metadata = [dict(metadatas[index] or {}) for index in legacy_indexes]
+            vectors = embedding_service.embed_texts(legacy_documents)
+            for metadata in legacy_metadata:
+                metadata["embedding_model"] = embedding_service.model
+                metadata["embedding_version"] = self.EMBEDDING_VERSION
+
+            collection.upsert(
+                ids=legacy_ids,
+                embeddings=vectors,
+                documents=legacy_documents,
+                metadatas=legacy_metadata,
+            )
+            self._legacy_index_checked = True
+            logger.info("Re-embedded %s legacy document chunks.", len(legacy_ids))
 
     def delete_document_chunks(self, document_id: int) -> None:
         """
@@ -100,6 +152,8 @@ class RetrievalService:
         collection = self._get_collection()
         if collection.count() == 0:
             return []
+
+        self._reindex_legacy_embeddings(collection)
 
         if similarity_threshold is None:
             similarity_threshold = settings.SIMILARITY_THRESHOLD
@@ -155,4 +209,3 @@ class RetrievalService:
         return matches
 
 retrieval_service = RetrievalService()
-

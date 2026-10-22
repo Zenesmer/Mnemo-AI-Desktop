@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
@@ -7,11 +7,8 @@ import {
   Trash2,
   CheckCircle2,
   XCircle,
-  HelpCircle,
-  Clock,
   ArrowRight,
   RotateCcw,
-  BookOpen,
   X,
   Award
 } from "lucide-react";
@@ -42,7 +39,6 @@ export default function QuizzesPage() {
 
   const loadData = async () => {
     try {
-      setLoading(true);
       const [qz, docs, subs, atts] = await Promise.all([
         api.getQuizzes(),
         api.getDocuments(),
@@ -53,7 +49,7 @@ export default function QuizzesPage() {
       setDocuments(docs);
       setSubjects(subs);
       setAttempts(atts);
-    } catch (err) {
+    } catch {
       showToast("Failed to load quizzes", "error");
     } finally {
       setLoading(false);
@@ -159,7 +155,7 @@ export default function QuizzesPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="quiz-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
@@ -183,9 +179,13 @@ export default function QuizzesPage() {
         </div>
       </div>
 
-      {activeTab === "attempts" ? (
+      {loading ? (
+        <div className="card quiz-history-card" role="status">
+          Loading your quiz library...
+        </div>
+      ) : activeTab === "attempts" ? (
         /* Past Attempts Log */
-        <div className="card">
+        <div className="card quiz-history-card">
           <h3 className="card-title">Attempt History & Scores</h3>
           {attempts.length === 0 ? (
             <p style={{ color: "var(--text-muted)", padding: "20px 0" }}>No past quiz attempts found.</p>
@@ -239,7 +239,7 @@ export default function QuizzesPage() {
         /* Active Quiz Taking or Result View */
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           {/* Back button and Quiz title banner */}
-          <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div className="card quiz-active-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
               <button
                 onClick={() => {
@@ -283,12 +283,14 @@ export default function QuizzesPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             {(quizResult ? quizResult.answers : activeQuiz.questions).map((q, idx) => {
               const qId = q.question_id || q.id;
+              const originalQuestion = activeQuiz?.questions.find((question) => question.id === qId);
+              const options = q.options || originalQuestion?.options || ["True", "False"];
               const selectedAnswer = quizResult ? q.selected_answer : userAnswers[qId];
 
               return (
                 <div
                   key={qId}
-                  className="card"
+                  className="card quiz-question-card"
                   style={{
                     borderLeft: quizResult
                       ? q.is_correct
@@ -320,12 +322,12 @@ export default function QuizzesPage() {
                   </div>
 
                   <h4 style={{ fontSize: "1.05rem", fontWeight: 600, marginBottom: "16px", color: "var(--text-primary)" }}>
-                    {q.question_text}
+                    {q.question_text || originalQuestion?.question_text}
                   </h4>
 
                   {/* Options */}
                   <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    {(q.options || ["True", "False"]).map((opt, oIdx) => {
+                    {options.map((opt, oIdx) => {
                       const isSelected = selectedAnswer === opt;
                       let optionBorder = "1px solid var(--border-color)";
                       let optionBg = "var(--bg-card-hover)";
@@ -346,6 +348,7 @@ export default function QuizzesPage() {
                       return (
                         <label
                           key={oIdx}
+                          className={`quiz-option${!quizResult ? " quiz-option--interactive" : ""}${isSelected ? " is-selected" : ""}${quizResult && opt === q.correct_answer ? " is-correct" : ""}${quizResult && isSelected && !q.is_correct ? " is-incorrect" : ""}`}
                           style={{
                             display: "flex",
                             alignItems: "center",
@@ -404,7 +407,7 @@ export default function QuizzesPage() {
 
           {/* Submission bar */}
           {!quizResult ? (
-            <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div className="card quiz-submit-bar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>
                 Answered {Object.keys(userAnswers).length} of {activeQuiz.questions.length} questions
               </span>
@@ -441,7 +444,7 @@ export default function QuizzesPage() {
         </div>
       ) : (
         /* Quiz Library Grid */
-        <div className="grid-3">
+        <div className="grid-3 quiz-library-grid">
           {quizzes.length === 0 ? (
             <div className="card" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "60px 20px" }}>
               <GraduationCap size={48} color="var(--text-muted)" style={{ margin: "0 auto 16px" }} />
@@ -460,7 +463,15 @@ export default function QuizzesPage() {
               <div
                 key={qz.id}
                 onClick={() => handleStartQuiz(qz.id)}
-                className="card"
+                className="card quiz-library-card"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    handleStartQuiz(qz.id);
+                  }
+                }}
                 style={{
                   cursor: "pointer",
                   display: "flex",

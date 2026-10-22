@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
-import { Highlighter, Bookmark, Trash2, BookOpen, Filter } from "lucide-react";
+import { Highlighter, Bookmark, Trash2 } from "lucide-react";
 
 export default function HighlightsPage() {
   const { showToast } = useApp();
@@ -13,27 +13,26 @@ export default function HighlightsPage() {
   const [selectedDocFilter, setSelectedDocFilter] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [hl, bm, docs] = await Promise.all([
-        api.getHighlights(selectedDocFilter || null),
-        api.getBookmarks(selectedDocFilter || null),
-        api.getDocuments(),
-      ]);
-      setHighlights(hl);
-      setBookmarks(bm);
-      setDocuments(docs);
-    } catch (err) {
-      showToast("Failed to load study highlights", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    async function loadData() {
+      try {
+        setLoading(true);
+        const [hl, bm, docs] = await Promise.all([
+          api.getHighlights(selectedDocFilter || null),
+          api.getBookmarks(selectedDocFilter || null),
+          api.getDocuments(),
+        ]);
+        setHighlights(hl);
+        setBookmarks(bm);
+        setDocuments(docs);
+      } catch {
+        showToast("Failed to load study highlights", "error");
+      } finally {
+        setLoading(false);
+      }
+    }
     loadData();
-  }, [selectedDocFilter]);
+  }, [selectedDocFilter, showToast]);
 
   const handleDeleteHighlight = async (id) => {
     try {
@@ -56,7 +55,7 @@ export default function HighlightsPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="highlights-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
@@ -123,7 +122,7 @@ export default function HighlightsPage() {
             {highlights.map((h) => (
               <div
                 key={h.id}
-                className="card"
+                className="card highlight-card"
                 style={{
                   borderLeft: `5px solid ${h.color || "#fef08a"}`,
                   display: "flex",
@@ -133,7 +132,10 @@ export default function HighlightsPage() {
                 }}
               >
                 <div>
-                  <p style={{ fontSize: "0.95rem", lineHeight: 1.6, fontWeight: 500, color: "var(--text-primary)", marginBottom: "8px" }}>
+                  <p
+                    className="saved-highlight-text"
+                    style={{ "--highlight-color": h.color || "#fef08a", fontSize: "0.95rem", lineHeight: 1.6, fontWeight: 500, color: "var(--text-primary)", marginBottom: "8px" }}
+                  >
                     "{h.selected_text}"
                   </p>
                   {h.note && (
@@ -190,7 +192,7 @@ export default function HighlightsPage() {
           {bookmarks.map((b) => (
             <div
               key={b.id}
-              className="card"
+              className="card bookmark-card"
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -243,4 +245,3 @@ export default function HighlightsPage() {
     </div>
   );
 }
-

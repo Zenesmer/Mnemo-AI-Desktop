@@ -806,18 +806,23 @@
 }
 
 .decoration-core {
-  width: 88px;
-  height: 88px;
+  width: 104px;
+  height: 104px;
   position: relative;
   display: grid;
   place-items: center;
   border: 1px solid rgba(190, 247, 210, 0.5);
-  border-radius: 25px;
-  color: #10251b;
+  border-radius: 29px;
   background: linear-gradient(135deg, #baf3cb, #83d9c9);
-  box-shadow: 0 0 60px rgba(128, 230, 177, 0.17);
-  font-size: 36px;
-  font-weight: 750;
+  box-shadow: 0 0 60px rgba(128, 230, 177, 0.28), 0 0 100px rgba(128, 230, 177, 0.1);
+}
+
+.decoration-logo {
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  object-fit: cover;
+  filter: drop-shadow(0 4px 10px rgba(16, 37, 27, 0.16));
 }
 
 .decoration-core span {
@@ -826,6 +831,7 @@
   right: -8px;
   color: #9ce6bb;
   font-size: 20px;
+  filter: drop-shadow(0 0 7px rgba(156, 230, 187, 0.85));
 }
 
 .login-card {

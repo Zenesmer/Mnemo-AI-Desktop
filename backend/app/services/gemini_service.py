@@ -71,6 +71,9 @@ class GeminiService:
 CITED_CHUNKS: ["doc_1_chunk_0", "doc_1_chunk_2"]
 
 Style requirement: {mode_instructions}
+Use Markdown formatting when it improves readability: descriptive headings, **bold** key terms,
+bulleted or numbered lists, and ==highlighted== takeaways. Keep the answer easy to scan without
+adding unsupported details.
 
 ### STUDENT QUESTION:
 {query}
@@ -102,9 +105,6 @@ Style requirement: {mode_instructions}
             # Fallback citation validation: if model did not output tag, associate chunks that were retrieved
             valid_chunk_ids = {c["chroma_id"] for c in context_chunks}
             verified_ids = [cid for cid in cited_chunk_ids if cid in valid_chunk_ids]
-            if not verified_ids and context_chunks:
-                # Include the top 2 highest scoring chunks as validated sources
-                verified_ids = [c["chroma_id"] for c in context_chunks[:2]]
 
             return {
                 "answer": clean_answer,

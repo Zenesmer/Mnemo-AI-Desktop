@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
+import MarkdownContent from "../components/MarkdownContent";
 import { Sparkles, FileText, Trash2, BookOpen, Clock, Copy, Check } from "lucide-react";
 
 export default function SummariesPage() {
@@ -84,9 +85,9 @@ export default function SummariesPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="summaries-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Header and Generator Form */}
-      <div className="card">
+      <div className="card summary-generator-card">
         <h2 style={{ fontSize: "1.3rem", fontWeight: 700, marginBottom: "8px" }}>
           AI Document Summarizer
         </h2>
@@ -209,7 +210,7 @@ export default function SummariesPage() {
         </div>
 
         {/* Active Summary Reader */}
-        <div className="card" style={{ minHeight: "400px" }}>
+        <div className="card summary-content-card" style={{ minHeight: "400px" }}>
           {!activeSummary ? (
             <div style={{ textAlign: "center", padding: "60px 20px" }}>
               <FileText size={48} color="var(--text-muted)" style={{ margin: "0 auto 16px" }} />
@@ -251,16 +252,7 @@ export default function SummariesPage() {
               </div>
 
               {/* Summary Text Content */}
-              <div
-                style={{
-                  fontSize: "0.95rem",
-                  lineHeight: 1.8,
-                  whiteSpace: "pre-line",
-                  color: "var(--text-primary)",
-                }}
-              >
-                {activeSummary.content}
-              </div>
+              <MarkdownContent>{activeSummary.content}</MarkdownContent>
             </div>
           )}
         </div>

@@ -18,8 +18,8 @@ University students regularly accumulate hundreds of pages of lecture slides, te
 
 ## 2. Key Features
 
-- **Document Processing Pipeline**: Page-aware text extraction for PDF, DOCX, and TXT files with whitespace normalization and sentence-boundary chunking.
-- **True Retrieval-Augmented Generation (RAG)**: Converts document chunks and student queries into vector embeddings (`text-embedding-004`), indexes them in **ChromaDB**, and provides cosine-similarity retrieval with threshold filtering.
+- **Document Processing Pipeline**: Page- and section-aware text extraction for PDF, DOCX, and TXT files with overlap that preserves word boundaries.
+- **True Retrieval-Augmented Generation (RAG)**: Batches document and query embeddings with `gemini-embedding-001`, indexes them in **ChromaDB**, and provides cosine-similarity retrieval with threshold filtering.
 - **Source-Grounded AI Assistant**: Integrates **Google Gemini 2.5 Flash** with strict anti-hallucination guardrails, verifiable page citations, and multiple study modes (*Standard*, *Explain Simply*, *Step-by-Step*, *With Examples*).
 - **Honest Insufficient Context Guardrail**: Clearly notifies the student when uploaded materials lack sufficient evidence rather than inventing answers.
 - **AI Summary Generator**: Produces executive, detailed, key-concept, and revision-note summaries.
@@ -27,7 +27,7 @@ University students regularly accumulate hundreds of pages of lecture slides, te
 - **Self-Scoring Quizzes**: Multiple-choice and true/false exam generation with server-side grading, detailed answer explanations, and attempt history.
 - **Passage Highlights & Bookmarks**: Text-based passage saving with custom notes, colors, and direct deep links to the document reader.
 - **Progress Dashboard**: Real database analytics rendered with **Recharts**, calculating focus hours, quiz score averages, flashcard retention, and topic mastery percentages.
-- **Pomodoro Study Timer**: Timestamp-based focus timer immune to tab sleep and component rerenders, automatically logging completed study hours to PostgreSQL.
+- **Pomodoro Study Timer**: Timestamp-based focus timer immune to tab sleep, component rerenders, and route changes, automatically logging completed study hours to PostgreSQL.
 - **Academic To-Do Planner**: Task manager with deadlines, priority tags, subject associations, and overdue alerts.
 - **Light & Dark Mode**: Persistent theme toggle adhering to academic reading contrast standards.
 
@@ -41,7 +41,7 @@ University students regularly accumulate hundreds of pages of lecture slides, te
 | **Backend API** | Python 3.12+, FastAPI, Pydantic v2, Uvicorn, Python-Multipart |
 | **Relational Database** | PostgreSQL (default) / SQLite (automatic local fallback), SQLAlchemy 2.0 |
 | **Vector Database** | ChromaDB (persistent local cosine vector storage) |
-| **AI & Embeddings** | Google Gemini API (`gemini-2.5-flash` & `text-embedding-004`) via `google-genai` SDK |
+| **AI & Embeddings** | Google Gemini API (`gemini-2.5-flash` & `gemini-embedding-001`) via `google-genai` SDK |
 | **Document Processing** | PyPDF, python-docx |
 | **Testing** | Pytest, HTTPX |
 
@@ -88,11 +88,13 @@ flowchart TD
 
 ### The RAG Workflow Explained
 1. **Upload & Extract**: The user uploads a course document. `pypdf` extracts text while tracking page numbers (1-indexed); `python-docx` extracts paragraphs while preserving section headers.
-2. **Chunking**: The document text is partitioned into overlapping chunks (800 characters, 150-character overlap) split at sentence boundaries.
-3. **Vectorization**: Each chunk is embedded using `text-embedding-004` and stored in ChromaDB along with metadata (`document_id`, `page_number`, `source_filename`, `chunk_index`). Relational chunk records are simultaneously saved in PostgreSQL.
+2. **Chunking**: Extracted pages and document sections are partitioned into overlapping chunks (800 characters, 150-character overlap) at natural boundaries without splitting words.
+3. **Vectorization**: Chunks are embedded in batches of up to 100 using `gemini-embedding-001` at 768 dimensions and stored in ChromaDB along with source metadata. Relational chunk records are simultaneously saved in PostgreSQL.
 4. **Query Embedding & Retrieval**: When the student asks a question, the query is vectorized and ChromaDB executes a cosine-similarity search. Chunks scoring below the similarity threshold (0.35) are filtered out.
 5. **Context Assembly & Grounding**: Retrieved chunks are assembled into a structured reference context. Gemini is instructed via system rules to answer exclusively using the supplied evidence and to append exact chunk identifiers.
-6. **Citation Verification**: The backend validates returned citations against retrieved chunk IDs before returning the verified response to the user interface.
+6. **Citation Verification**: The backend validates returned citations against retrieved chunk IDs; it does not invent citations when the model omits them.
+
+Legacy ChromaDB chunks without current embedding metadata are re-embedded from their stored text on the first RAG query after upgrading. A valid `GEMINI_API_KEY` is required; indexing and retrieval now return explicit errors instead of creating non-semantic fallback vectors.
 
 ---
 
@@ -181,7 +183,7 @@ SQLITE_FALLBACK=True
 # Google Gemini API Key (Get free key from https://aistudio.google.com/)
 GEMINI_API_KEY=your_actual_gemini_api_key_here
 GEMINI_MODEL=gemini-2.5-flash
-EMBEDDING_MODEL=text-embedding-004
+EMBEDDING_MODEL=gemini-embedding-001
 ```
 
 ### Step 3: Start the FastAPI Backend
@@ -210,12 +212,11 @@ Open your browser and navigate to:
 
 ## 8. Running the Automated Test Suite
 
-The test suite validates text extraction, sentence chunking, page preservation, citation validation, backend quiz scoring, and API health:
+The test suite validates text extraction, overlap-safe chunking, page and heading preservation, semantic embedding behavior, citation validation, backend quiz scoring, and API health:
 ```powershell
 cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\backend"
 .\.venv\Scripts\pytest.exe -v
 ```
-**Result**: 11 passed test cases across extraction, retrieval, scoring, and endpoints.
 
 ---
 
@@ -226,5 +227,5 @@ cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\backend"
 | **"Could not connect to Python backend"** | FastAPI server is not running on port 8000. | Open a terminal, run `uvicorn app.main:app --reload --port 8000`. |
 | **"password authentication failed for user postgres"** | Local PostgreSQL password differs from default. | Set your PostgreSQL password in `backend/.env`. Note: The system automatically falls back to SQLite so you can continue studying without disruption! |
 | **"GEMINI_API_KEY is not configured"** | The API key placeholder is still in `.env`. | Obtain a free key from Google AI Studio and paste it into `backend/.env` under `GEMINI_API_KEY`. |
+| **Document processing fails during embedding** | The key is missing/invalid, or `EMBEDDING_MODEL` names an unavailable model. | Set `GEMINI_API_KEY` and use `EMBEDDING_MODEL=gemini-embedding-001`; the error is now shown instead of silently storing non-semantic vectors. |
 | **"This PDF appears to be a scanned image"** | PDF has no selectable text layer. | Use native digital PDFs or export from Word/PowerPoint. Scanned image documents require OCR pre-processing. |
-

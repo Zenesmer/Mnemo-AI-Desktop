@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
@@ -8,9 +8,7 @@ import {
   CheckCircle,
   Circle,
   Clock,
-  AlertCircle,
-  X,
-  Flag
+  X
 } from "lucide-react";
 
 export default function PlannerPage() {
@@ -30,11 +28,10 @@ export default function PlannerPage() {
 
   const loadData = async () => {
     try {
-      setLoading(true);
       const [ts, subs] = await Promise.all([api.getTasks(), api.getSubjects()]);
       setTasks(ts);
       setSubjects(subs);
-    } catch (err) {
+    } catch {
       showToast("Failed to load tasks", "error");
     } finally {
       setLoading(false);
@@ -111,7 +108,7 @@ export default function PlannerPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="planner-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
@@ -128,7 +125,7 @@ export default function PlannerPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: "8px", borderBottom: "1px solid var(--border-color)", paddingBottom: "12px" }}>
+      <div className="planner-tabs" style={{ display: "flex", gap: "8px", borderBottom: "1px solid var(--border-color)", paddingBottom: "12px" }}>
         {[
           { id: "pending", label: "Pending" },
           { id: "overdue", label: "Overdue" },
@@ -149,7 +146,7 @@ export default function PlannerPage() {
       {loading ? (
         <p style={{ color: "var(--text-muted)" }}>Loading tasks...</p>
       ) : filteredTasks.length === 0 ? (
-        <div className="card" style={{ textAlign: "center", padding: "60px 20px" }}>
+        <div className="card planner-empty" style={{ textAlign: "center", padding: "60px 20px" }}>
           <CalendarCheck size={48} color="var(--text-muted)" style={{ margin: "0 auto 16px" }} />
           <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "8px" }}>
             No tasks in this view
@@ -159,14 +156,14 @@ export default function PlannerPage() {
           </p>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        <div className="planner-task-list" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           {filteredTasks.map((t) => {
             const isOverdue = !t.is_completed && t.due_date && new Date(t.due_date) < now;
 
             return (
               <div
                 key={t.id}
-                className="card"
+                className={`card planner-task-card${isOverdue ? " is-overdue" : ""}${t.is_completed ? " is-completed" : ""}`}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -179,6 +176,8 @@ export default function PlannerPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: "14px", flex: 1 }}>
                   <button
                     onClick={() => handleToggleTask(t)}
+                    aria-label={t.is_completed ? `Mark ${t.title} as pending` : `Complete ${t.title}`}
+                    aria-pressed={t.is_completed}
                     style={{
                       background: "none",
                       border: "none",
@@ -214,6 +213,7 @@ export default function PlannerPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
                   {t.subject_name && (
                     <span
+                      className={`planner-priority planner-priority--${t.priority}`}
                       style={{
                         fontSize: "0.75rem",
                         fontWeight: 600,
@@ -369,4 +369,3 @@ export default function PlannerPage() {
     </div>
   );
 }
-

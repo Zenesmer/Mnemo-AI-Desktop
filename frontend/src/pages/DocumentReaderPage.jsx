@@ -1,17 +1,13 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
-  BookOpen,
   ArrowLeft,
   Highlighter,
   Bookmark,
   BotMessageSquare,
   Sparkles,
-  Layers,
-  GraduationCap,
-  Plus,
   Trash2,
   X
 } from "lucide-react";
@@ -37,29 +33,28 @@ export default function DocumentReaderPage() {
   const [bookmarkPage, setBookmarkPage] = useState(1);
   const [bookmarkNote, setBookmarkNote] = useState("");
 
-  const loadDocumentData = async () => {
-    try {
-      setLoading(true);
-      const [docData, chunksData, hlData, bmData] = await Promise.all([
-        api.getDocument(id),
-        api.getDocumentChunks(id),
-        api.getHighlights(id),
-        api.getBookmarks(id),
-      ]);
-      setDocument(docData);
-      setChunks(chunksData);
-      setHighlights(hlData);
-      setBookmarks(bmData);
-    } catch (err) {
-      showToast(err.message || "Failed to load document", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    async function loadDocumentData() {
+      try {
+        setLoading(true);
+        const [docData, chunksData, hlData, bmData] = await Promise.all([
+          api.getDocument(id),
+          api.getDocumentChunks(id),
+          api.getHighlights(id),
+          api.getBookmarks(id),
+        ]);
+        setDocument(docData);
+        setChunks(chunksData);
+        setHighlights(hlData);
+        setBookmarks(bmData);
+      } catch (err) {
+        showToast(err.message || "Failed to load document", "error");
+      } finally {
+        setLoading(false);
+      }
+    }
     loadDocumentData();
-  }, [id]);
+  }, [id, showToast]);
 
   const handleCreateHighlight = async (e) => {
     e.preventDefault();
@@ -82,6 +77,21 @@ export default function DocumentReaderPage() {
     } catch (err) {
       showToast(err.message, "error");
     }
+  };
+
+  const handleOpenHighlight = (chunk, event) => {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    const textContainer = event.currentTarget.closest(".reader-chunk")?.querySelector(".reader-chunk-text");
+    const selectedText = selection?.toString().trim();
+
+    if (!selectedText || !range || !textContainer?.contains(range.commonAncestorContainer)) {
+      showToast("Select the exact text you want to highlight first.", "info");
+      return;
+    }
+
+    setSelectedChunk(chunk);
+    setHighlightText(selectedText);
   };
 
   const handleCreateBookmark = async (e) => {
@@ -142,7 +152,7 @@ export default function DocumentReaderPage() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="document-reader-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -191,7 +201,7 @@ export default function DocumentReaderPage() {
             chunks.map((chunk) => (
               <div
                 key={chunk.id}
-                className="card"
+                className="card reader-chunk"
                 style={{
                   position: "relative",
                   padding: "20px 24px",
@@ -217,21 +227,22 @@ export default function DocumentReaderPage() {
                   </span>
 
                   <button
-                    onClick={() => {
-                      setSelectedChunk(chunk);
-                      setHighlightText(chunk.text_content.slice(0, 300));
-                    }}
+                    type="button"
+                    onClick={(event) => handleOpenHighlight(chunk, event)}
                     className="btn btn-secondary btn-sm"
                     style={{ fontSize: "0.75rem", padding: "2px 8px" }}
                   >
                     <Highlighter size={12} />
-                    <span>Highlight</span>
+                    <span>Highlight Selection</span>
                   </button>
                 </div>
 
                 {/* Chunk Text */}
-                <p style={{ whiteSpace: "pre-line", color: "var(--text-primary)" }}>
+                <p className="reader-chunk-text" style={{ whiteSpace: "pre-line", color: "var(--text-primary)" }}>
                   {chunk.text_content}
+                </p>
+                <p className="reader-selection-hint">
+                  Select text above, then choose Highlight Selection.
                 </p>
               </div>
             ))
@@ -264,7 +275,12 @@ export default function DocumentReaderPage() {
                       fontSize: "0.82rem",
                     }}
                   >
-                    <p style={{ fontWeight: 500, marginBottom: "4px" }}>"{h.selected_text}"</p>
+                    <p
+                      className="saved-highlight-text"
+                      style={{ "--highlight-color": h.color || "#fef08a", fontWeight: 500, marginBottom: "4px" }}
+                    >
+                      "{h.selected_text}"
+                    </p>
                     {h.note && (
                       <p style={{ color: "var(--text-secondary)", fontSize: "0.75rem", fontStyle: "italic" }}>
                         Note: {h.note}
@@ -347,15 +363,18 @@ export default function DocumentReaderPage() {
             <form onSubmit={handleCreateHighlight} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, marginBottom: "4px" }}>
-                  Selected Passage Text
+                  Selected Text
                 </label>
                 <textarea
                   rows={4}
-                  required
+                  readOnly
                   value={highlightText}
-                  onChange={(e) => setHighlightText(e.target.value)}
                   className="textarea"
+                  aria-label="Selected text to highlight"
                 />
+                <p style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginTop: "5px" }}>
+                  Only this selected text will be saved as your highlight.
+                </p>
               </div>
 
               <div>
@@ -381,6 +400,8 @@ export default function DocumentReaderPage() {
                       key={c}
                       type="button"
                       onClick={() => setHighlightColor(c)}
+                      aria-label={`Select ${c} highlight color`}
+                      aria-pressed={highlightColor === c}
                       style={{
                         width: "28px",
                         height: "28px",
@@ -475,4 +496,3 @@ export default function DocumentReaderPage() {
     </div>
   );
 }
-

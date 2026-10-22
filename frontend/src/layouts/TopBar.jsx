@@ -1,43 +1,22 @@
-import React from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { Sun, Moon, Menu, CheckCircle2, AlertCircle } from "lucide-react";
-
-const TITLE_MAP = {
-  "/": "Overview Dashboard",
-  "/subjects": "Subjects & Topics",
-  "/documents": "Document Library",
-  "/chat": "AI Study Assistant",
-  "/summaries": "AI Document Summaries",
-  "/flashcards": "Study Flashcards",
-  "/quizzes": "Practice Quizzes",
-  "/highlights": "Highlights & Bookmarks",
-  "/progress": "Learning Progress & Analytics",
-  "/planner": "Study Planner & Tasks",
-  "/pomodoro": "Pomodoro Focus Timer",
-  "/settings": "System & AI Settings",
-};
+import { Sun, Moon, Menu } from "lucide-react";
 
 export default function TopBar({ onToggleSidebar }) {
-  const location = useLocation();
   const { theme, toggleTheme, health } = useApp();
 
   const navigate = useNavigate();
 
-function handleLogout() {
-  localStorage.removeItem("mnemo_token");
-  localStorage.removeItem("mnemo_user");
+  function handleLogout() {
+    localStorage.removeItem("mnemo_token");
+    localStorage.removeItem("mnemo_user");
 
-  navigate("/login", { replace: true });
-}
-  let pageTitle = TITLE_MAP[location.pathname] || "Mnemo AI";
-  if (location.pathname.startsWith("/documents/")) {
-    pageTitle = "Document Reader";
+    navigate("/login", { replace: true });
   }
 
   return (
     <header className="topbar">
-      <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+      <div className="topbar-leading">
         <button
           onClick={onToggleSidebar}
           className="btn btn-secondary btn-sm"
@@ -47,9 +26,11 @@ function handleLogout() {
         >
           <Menu size={18} />
         </button>
-        <h1 className="topbar-title">{pageTitle}</h1>
       </div>
-
+      <h1 className="topbar-title" aria-label="Mnemo AI">
+        <img src="/mnemo-logo.png" alt="" className="topbar-logo" />
+        <span>Mnemo <span className="topbar-brand-accent">AI</span></span>
+      </h1>
 
       <div className="topbar-actions">
         {/* Backend & AI Status */}
@@ -103,4 +84,3 @@ function handleLogout() {
     </header>
   );
 }
-

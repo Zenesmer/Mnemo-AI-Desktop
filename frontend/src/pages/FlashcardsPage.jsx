@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
@@ -12,7 +12,6 @@ import {
   CheckCircle,
   HelpCircle,
   X,
-  BookOpen
 } from "lucide-react";
 
 export default function FlashcardsPage() {
@@ -23,6 +22,11 @@ export default function FlashcardsPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [deckLoading, setDeckLoading] = useState(false);
+  const [updatingCardId, setUpdatingCardId] = useState(null);
+  const [isShuffling, setIsShuffling] = useState(false);
+  const deckRequestRef = useRef(0);
+  const shuffleTimeoutRef = useRef(null);
 
   // Generate Deck Modal
   const [showGenerateModal, setShowGenerateModal] = useState(false);
@@ -34,42 +38,62 @@ export default function FlashcardsPage() {
   const [subjects, setSubjects] = useState([]);
   const [generating, setGenerating] = useState(false);
 
-  const loadInitialData = async () => {
-    try {
-      setLoading(true);
-      const [dks, docs, subs] = await Promise.all([
-        api.getDecks(),
-        api.getDocuments(),
-        api.getSubjects(),
-      ]);
-      setDecks(dks);
-      setDocuments(docs);
-      setSubjects(subs);
-      if (dks.length > 0 && !activeDeck) {
-        selectDeck(dks[0]);
-      }
-    } catch (err) {
-      showToast("Failed to load flashcard decks", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadInitialData();
-  }, []);
-
-  const selectDeck = async (deck) => {
+  const selectDeck = useCallback(async (deck) => {
+    const requestId = ++deckRequestRef.current;
     try {
       setActiveDeck(deck);
+      setCards([]);
+      setDeckLoading(true);
       const deckCards = await api.getDeckCards(deck.id);
+      if (requestId !== deckRequestRef.current) return;
       setCards(deckCards);
       setCurrentIndex(0);
       setIsFlipped(false);
     } catch (err) {
-      showToast(err.message, "error");
+      if (requestId === deckRequestRef.current) {
+        showToast(err.message, "error");
+      }
+    } finally {
+      if (requestId === deckRequestRef.current) {
+        setDeckLoading(false);
+      }
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadInitialData() {
+      try {
+        const [dks, docs, subs] = await Promise.all([
+          api.getDecks(),
+          api.getDocuments(),
+          api.getSubjects(),
+        ]);
+        if (!active) return;
+        setDecks(dks);
+        setDocuments(docs);
+        setSubjects(subs);
+        if (dks.length > 0) {
+          await selectDeck(dks[0]);
+        }
+      } catch {
+        if (active) {
+          showToast("Failed to load flashcard decks", "error");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadInitialData();
+    return () => {
+      active = false;
+      deckRequestRef.current += 1;
+      clearTimeout(shuffleTimeoutRef.current);
+    };
+  }, [selectDeck, showToast]);
 
   const handleNext = () => {
     setIsFlipped(false);
@@ -82,10 +106,17 @@ export default function FlashcardsPage() {
   };
 
   const handleShuffle = () => {
-    const shuffled = [...cards].sort(() => Math.random() - 0.5);
+    const shuffled = [...cards];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+    }
     setCards(shuffled);
     setCurrentIndex(0);
     setIsFlipped(false);
+    setIsShuffling(true);
+    clearTimeout(shuffleTimeoutRef.current);
+    shuffleTimeoutRef.current = setTimeout(() => setIsShuffling(false), 420);
     showToast("Cards shuffled!", "info");
   };
 
@@ -93,15 +124,19 @@ export default function FlashcardsPage() {
     if (cards.length === 0) return;
     const currentCard = cards[currentIndex];
     try {
+      setUpdatingCardId(currentCard.id);
       await api.updateCardReview(currentCard.id, status);
-      // Update local state
       setCards((prev) =>
-        prev.map((c, i) => (i === currentIndex ? { ...c, review_status: status } : c))
+        prev.map((card) =>
+          card.id === currentCard.id ? { ...card, review_status: status } : card
+        )
       );
       showToast(status === "known" ? "Marked as Known!" : "Marked for Review", "success");
       handleNext();
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      setUpdatingCardId(null);
     }
   };
 
@@ -176,7 +211,7 @@ export default function FlashcardsPage() {
       </div>
 
       {/* Grid: Deck list on left, Flashcard study session on right */}
-      <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: "24px" }}>
+      <div className="flashcard-layout" style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: "24px" }}>
         {/* Decks Sidebar */}
         <div className="card" style={{ padding: "16px", maxHeight: "650px", overflowY: "auto" }}>
           <div style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", marginBottom: "12px" }}>
@@ -192,7 +227,8 @@ export default function FlashcardsPage() {
               {decks.map((dk) => (
                 <div
                   key={dk.id}
-                  onClick={() => selectDeck(dk)}
+                  onClick={() => !updatingCardId && selectDeck(dk)}
+                  aria-disabled={Boolean(updatingCardId)}
                   style={{
                     padding: "12px",
                     borderRadius: "var(--radius-sm)",
@@ -224,6 +260,7 @@ export default function FlashcardsPage() {
                       e.stopPropagation();
                       handleDeleteDeck(dk.id);
                     }}
+                    disabled={Boolean(updatingCardId)}
                     style={{ background: "none", border: "none", color: "var(--danger)", cursor: "pointer" }}
                     title="Delete deck"
                   >
@@ -236,8 +273,10 @@ export default function FlashcardsPage() {
         </div>
 
         {/* Flashcard Study Board */}
-        <div className="card" style={{ display: "flex", flexDirection: "column", alignItems: "center", minHeight: "500px" }}>
-          {!activeDeck || cards.length === 0 ? (
+        <div className="card flashcard-board" style={{ display: "flex", flexDirection: "column", alignItems: "center", minHeight: "500px" }}>
+          {deckLoading || loading ? (
+            <p className="flashcard-empty-state" role="status">Loading flashcards...</p>
+          ) : !activeDeck || cards.length === 0 ? (
             <div style={{ margin: "auto", textAlign: "center", padding: "40px" }}>
               <Layers size={48} color="var(--text-muted)" style={{ margin: "0 auto 16px" }} />
               <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "8px" }}>
@@ -284,6 +323,7 @@ export default function FlashcardsPage() {
 
               {/* The Interactive Flip Card */}
               <div
+                className={`flashcard-shell${isFlipped ? " is-flipped" : ""}${isShuffling ? " is-shuffling" : ""}`}
                 onClick={() => setIsFlipped((prev) => !prev)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -294,68 +334,49 @@ export default function FlashcardsPage() {
                 role="button"
                 tabIndex={0}
                 aria-label={isFlipped ? "Show question" : "Reveal answer"}
-                style={{
-                  height: "300px",
-                  backgroundColor: "var(--bg-card)",
-                  border: "2px solid var(--border-color)",
-                  borderRadius: "var(--radius-lg)",
-                  padding: "32px",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  textAlign: "center",
-                  cursor: "pointer",
-                  boxShadow: "var(--shadow-md)",
-                  transition: "transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease",
-                  userSelect: "none",
-                }}
+                aria-pressed={isFlipped}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", width: "100%", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                  <span style={{ fontWeight: 700, textTransform: "uppercase" }}>
-                    {isFlipped ? "ANSWER / EXPLANATION" : "QUESTION / PROMPT"}
-                  </span>
-                  <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                    <RotateCw size={12} />
-                    <span>Click to flip</span>
-                  </span>
-                </div>
-
-                <div key={`${currentCard.id}-${isFlipped}`} className="flashcard-content" style={{ fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.6, color: "var(--text-primary)" }}>
-                  {isFlipped ? currentCard.back : currentCard.front}
-                </div>
-
-                <div style={{ width: "100%", display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                  <span>
-                    Status:{" "}
-                    <strong
-                      style={{
-                        color:
-                          currentCard.review_status === "known"
-                            ? "var(--success)"
-                            : currentCard.review_status === "review"
-                            ? "var(--warning)"
-                            : "var(--text-muted)",
-                      }}
-                    >
-                      {currentCard.review_status.toUpperCase()}
-                    </strong>
-                  </span>
-                  {currentCard.source_reference && <span>Ref: {currentCard.source_reference}</span>}
+                <div className="flashcard-inner">
+                  <div className="flashcard-face flashcard-front" aria-hidden={isFlipped}>
+                    <div className="flashcard-face-heading">
+                      <span>Question / Prompt</span>
+                      <span><RotateCw size={13} /> Click to reveal</span>
+                    </div>
+                    <div className="flashcard-copy">{currentCard.front}</div>
+                    <div className="flashcard-face-footer">
+                      <span>Card {currentIndex + 1} of {cards.length}</span>
+                      <strong className={`review-status review-status--${currentCard.review_status}`}>
+                        {currentCard.review_status}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="flashcard-face flashcard-back" aria-hidden={!isFlipped}>
+                    <div className="flashcard-face-heading">
+                      <span>Answer / Explanation</span>
+                      <span><RotateCw size={13} /> Click to return</span>
+                    </div>
+                    <div className="flashcard-copy">{currentCard.back}</div>
+                    <div className="flashcard-face-footer">
+                      <span>{currentCard.source_reference ? `Source: ${currentCard.source_reference}` : "Take a moment to recall"}</span>
+                      <strong className={`review-status review-status--${currentCard.review_status}`}>
+                        {currentCard.review_status}
+                      </strong>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* Study Control Actions */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div className="flashcard-controls" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ display: "flex", gap: "8px" }}>
-                  <button onClick={handlePrev} className="btn btn-secondary">
+                  <button onClick={handlePrev} className="btn btn-secondary" disabled={Boolean(updatingCardId)}>
                     <ChevronLeft size={16} />
                     <span>Prev</span>
                   </button>
-                  <button onClick={handleShuffle} className="btn btn-secondary" title="Shuffle Deck">
+                  <button onClick={handleShuffle} className={`btn btn-secondary${isShuffling ? " is-shuffling" : ""}`} title="Shuffle Deck" aria-label="Shuffle deck">
                     <Shuffle size={16} />
                   </button>
-                  <button onClick={handleNext} className="btn btn-secondary">
+                  <button onClick={handleNext} className="btn btn-secondary" disabled={Boolean(updatingCardId)}>
                     <span>Next</span>
                     <ChevronRight size={16} />
                   </button>
@@ -366,6 +387,7 @@ export default function FlashcardsPage() {
                     onClick={() => handleUpdateStatus("review")}
                     className="btn btn-secondary"
                     style={{ color: "var(--warning)" }}
+                    disabled={Boolean(updatingCardId)}
                   >
                     <HelpCircle size={16} />
                     <span>Mark for Review</span>
@@ -374,6 +396,7 @@ export default function FlashcardsPage() {
                     onClick={() => handleUpdateStatus("known")}
                     className="btn btn-primary"
                     style={{ backgroundColor: "var(--success)" }}
+                    disabled={Boolean(updatingCardId)}
                   >
                     <CheckCircle size={16} />
                     <span>Mark Known</span>

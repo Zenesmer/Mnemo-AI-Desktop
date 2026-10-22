@@ -44,15 +44,57 @@ function loadPreferences() {
   }
 }
 
+function loadTimerState(preferences) {
+  const defaultMode = "focus";
+  try {
+    const stored = JSON.parse(localStorage.getItem("mnemo_pomodoro_timer") || "{}");
+    const mode = Object.hasOwn(MODES, stored.mode) ? stored.mode : defaultMode;
+    const targetTime = Number.isFinite(stored.targetTime) ? stored.targetTime : null;
+    const isActive = stored.isActive === true && targetTime !== null;
+    const totalSeconds =
+      Number.isInteger(stored.totalSeconds) && stored.totalSeconds > 0
+        ? stored.totalSeconds
+        : preferences[mode] * 60;
+    const remainingSeconds = isActive
+      ? Math.max(0, Math.ceil((targetTime - Date.now()) / 1000))
+      : Number.isInteger(stored.remainingSeconds) && stored.remainingSeconds >= 0
+        ? stored.remainingSeconds
+        : totalSeconds;
+
+    return {
+      mode,
+      totalSeconds,
+      remainingSeconds,
+      isActive,
+      targetTime: isActive ? targetTime : null,
+      completedFocusSessions:
+        Number.isInteger(stored.completedFocusSessions) && stored.completedFocusSessions >= 0
+          ? stored.completedFocusSessions
+          : 0,
+    };
+  } catch {
+    const totalSeconds = preferences[defaultMode] * 60;
+    return {
+      mode: defaultMode,
+      totalSeconds,
+      remainingSeconds: totalSeconds,
+      isActive: false,
+      targetTime: null,
+      completedFocusSessions: 0,
+    };
+  }
+}
+
 export default function PomodoroPage() {
   const { showToast } = useApp();
   const [preferences, setPreferences] = useState(loadPreferences);
-  const [mode, setMode] = useState("focus");
-  const [totalSeconds, setTotalSeconds] = useState(preferences.focus * 60);
-  const [remainingSeconds, setRemainingSeconds] = useState(preferences.focus * 60);
-  const [isActive, setIsActive] = useState(false);
-  const [targetTime, setTargetTime] = useState(null);
-  const [completedFocusSessions, setCompletedFocusSessions] = useState(0);
+  const [initialTimerState] = useState(() => loadTimerState(preferences));
+  const [mode, setMode] = useState(initialTimerState.mode);
+  const [totalSeconds, setTotalSeconds] = useState(initialTimerState.totalSeconds);
+  const [remainingSeconds, setRemainingSeconds] = useState(initialTimerState.remainingSeconds);
+  const [isActive, setIsActive] = useState(initialTimerState.isActive);
+  const [targetTime, setTargetTime] = useState(initialTimerState.targetTime);
+  const [completedFocusSessions, setCompletedFocusSessions] = useState(initialTimerState.completedFocusSessions);
   const completionHandler = useRef(null);
 
   // Subject association
@@ -63,6 +105,36 @@ export default function PomodoroPage() {
   useEffect(() => {
     localStorage.setItem("mnemo_pomodoro_preferences", JSON.stringify(preferences));
   }, [preferences]);
+
+  useEffect(() => {
+    if (!isActive) return;
+    localStorage.setItem(
+      "mnemo_pomodoro_timer",
+      JSON.stringify({
+        mode,
+        totalSeconds,
+        remainingSeconds: null,
+        isActive,
+        targetTime,
+        completedFocusSessions,
+      })
+    );
+  }, [mode, totalSeconds, isActive, targetTime, completedFocusSessions]);
+
+  useEffect(() => {
+    if (isActive) return;
+    localStorage.setItem(
+      "mnemo_pomodoro_timer",
+      JSON.stringify({
+        mode,
+        totalSeconds,
+        remainingSeconds,
+        isActive,
+        targetTime,
+        completedFocusSessions,
+      })
+    );
+  }, [mode, totalSeconds, remainingSeconds, isActive, targetTime, completedFocusSessions]);
 
   useEffect(() => {
     async function loadData() {
@@ -199,7 +271,7 @@ export default function PomodoroPage() {
   const progressPercent = ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "800px", margin: "0 auto" }}>
+    <div className="pomodoro-page" style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "800px", margin: "0 auto" }}>
       {/* Top Header */}
       <div style={{ textAlign: "center" }}>
         <h2 style={{ fontSize: "1.5rem", fontWeight: 700, display: "flex", justifyContent: "center", alignItems: "center", gap: "8px" }}>
@@ -213,7 +285,7 @@ export default function PomodoroPage() {
 
       {/* Main Timer Card */}
       <div
-        className="card"
+        className="card pomodoro-main-card"
         style={{
           display: "flex",
           flexDirection: "column",

@@ -1,6 +1,4 @@
 import logging
-import hashlib
-import math
 from typing import List
 from app.core.config import settings
 
@@ -8,6 +6,7 @@ logger = logging.getLogger(__name__)
 
 class EmbeddingService:
     EMBEDDING_DIMENSION = 768
+    MAX_BATCH_SIZE = 100
 
     def __init__(self):
         self.api_key = settings.GEMINI_API_KEY
@@ -15,71 +14,77 @@ class EmbeddingService:
         self._client = None
 
     def _get_client(self):
-        if not self._client and self.api_key and self.api_key.strip() not in ("", "your_gemini_api_key_here"):
+        if not self.api_key or self.api_key.strip() in ("", "your_gemini_api_key_here"):
+            raise ValueError(
+                "GEMINI_API_KEY is not configured. Add a valid key to backend/.env to index or search study materials."
+            )
+
+        if not self._client:
             try:
                 from google import genai
                 self._client = genai.Client(api_key=self.api_key.strip())
                 logger.info(f"Gemini embedding client initialized with model: {self.model}")
-            except Exception as e:
-                logger.error(f"Failed to initialize Gemini Client for embeddings: {e}")
-                self._client = None
+            except Exception as exc:
+                logger.exception("Failed to initialize Gemini Client for embeddings.")
+                raise ValueError(f"Gemini embedding client initialization failed: {exc}") from exc
         return self._client
-
-    def _generate_fallback_vector(
-        self, text: str, dim: int = EMBEDDING_DIMENSION
-    ) -> List[float]:
-        """
-        Generates a deterministic pseudo-random unit vector based on text hash.
-        Used for local offline testing when GEMINI_API_KEY is not yet supplied.
-        NOTE: These vectors have no semantic meaning — RAG will not work correctly.
-        """
-        vec = []
-        for i in range(dim):
-            h = hashlib.sha256(f"{text}_{i}".encode("utf-8")).hexdigest()
-            val = (int(h[:8], 16) / 0xFFFFFFFF) * 2.0 - 1.0
-            vec.append(val)
-        norm = math.sqrt(sum(x * x for x in vec)) or 1.0
-        return [x / norm for x in vec]
 
     def embed_text(self, text: str) -> List[float]:
         """
-        Generates an embedding vector for a single string using Gemini embedding API.
-        Falls back to deterministic hash-based vector if API is unavailable.
+        Generates a semantic embedding vector for one string using Gemini.
         """
+        vectors = self.embed_texts([text])
+        return vectors[0]
+
+    def embed_texts(self, texts: List[str]) -> List[List[float]]:
+        """
+        Batch embed texts to avoid one API request per indexed chunk.
+        """
+        if not texts:
+            return []
+
         client = self._get_client()
-        if client:
+        vectors = []
+        for start in range(0, len(texts), self.MAX_BATCH_SIZE):
+            batch = texts[start:start + self.MAX_BATCH_SIZE]
             try:
                 response = client.models.embed_content(
                     model=self.model,
-                    contents=text,
-                    config={"output_dimensionality": self.EMBEDDING_DIMENSION},
+                    contents=batch[0] if len(batch) == 1 else batch,
+                    config={
+                        "output_dimensionality": self.EMBEDDING_DIMENSION,
+                        "task_type": "SEMANTIC_SIMILARITY",
+                    },
                 )
-                # Handle both response formats from different Gemini SDK versions
-                if hasattr(response, "embeddings") and response.embeddings:
-                    vector = list(response.embeddings[0].values)
-                elif hasattr(response, "embedding") and response.embedding:
-                    vector = list(response.embedding.values)
-                else:
-                    raise ValueError("Gemini returned an unexpected embedding response.")
+            except Exception as exc:
+                logger.exception("Gemini API embedding request failed.")
+                raise ValueError(f"Gemini embedding failed: {exc}") from exc
 
+            embeddings = getattr(response, "embeddings", None)
+            if not embeddings and len(batch) == 1:
+                embedding = getattr(response, "embedding", None)
+                embeddings = [embedding] if embedding else None
+            if not embeddings or len(embeddings) != len(batch):
+                actual_count = len(embeddings) if embeddings else 0
+                raise ValueError(
+                    f"Gemini returned {actual_count} embeddings for {len(batch)} input texts."
+                )
+
+            for embedding in embeddings:
+                values = getattr(embedding, "values", None)
+                if values is None and isinstance(embedding, dict):
+                    values = embedding.get("values")
+                if values is None:
+                    raise ValueError("Gemini returned an embedding without vector values.")
+
+                vector = [float(value) for value in values]
                 if len(vector) != self.EMBEDDING_DIMENSION:
                     raise ValueError(
                         f"Gemini returned an embedding with {len(vector)} dimensions; "
                         f"expected {self.EMBEDDING_DIMENSION}."
                     )
-                return vector
-            except ValueError:
-                raise
-            except Exception as e:
-                logger.warning(f"Gemini API embed call failed ({e}). Using deterministic fallback vector.")
+                vectors.append(vector)
 
-        logger.warning("Using hash-based fallback embeddings — RAG semantic search will not function correctly!")
-        return self._generate_fallback_vector(text)
-
-    def embed_texts(self, texts: List[str]) -> List[List[float]]:
-        """
-        Batch embed multiple texts.
-        """
-        return [self.embed_text(t) for t in texts]
+        return vectors
 
 embedding_service = EmbeddingService()

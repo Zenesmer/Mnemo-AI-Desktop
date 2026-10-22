@@ -4,7 +4,7 @@ import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import { Plus, Trash2, Folder, BookOpen, Layers, X, Tag, Upload } from "lucide-react";
 
-const PRESET_COLORS = ["#4f46e5", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#ef4444"];
+const PRESET_COLORS = ["#648568", "#8CC9F7", "#8DDCC0", "#F3BC64", "#F28BA8", "#A78BFA", "#B9C99A"];
 
 export default function SubjectsPage() {
   const { showToast } = useApp();
@@ -102,7 +102,7 @@ export default function SubjectsPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="subjects-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Header action */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
@@ -137,7 +137,7 @@ export default function SubjectsPage() {
       ) : (
         <div className="grid-3">
           {subjects.map((sub) => (
-            <div key={sub.id} className="card" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div key={sub.id} className="card subject-card" style={{ "--subject-accent": sub.color || "var(--primary)", display: "flex", flexDirection: "column", gap: "16px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                   <div

@@ -1,20 +1,14 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
+import MarkdownContent from "../components/MarkdownContent";
 import {
   Send,
   BotMessageSquare,
   User,
   Plus,
   Trash2,
-  BookOpen,
-  FileText,
-  AlertTriangle,
-  Sparkles,
-  ChevronDown,
-  ChevronUp,
-  SlidersHorizontal,
 } from "lucide-react";
 
 export default function ChatPage() {
@@ -58,15 +52,15 @@ export default function ChatPage() {
         setDocuments(docs);
         setConversations(convs);
 
-        if (convs.length > 0 && !activeConversationId) {
+        if (convs.length > 0) {
           setActiveConversationId(convs[0].id);
         }
-      } catch (err) {
+      } catch {
         showToast("Error loading study assistant.", "error");
       }
     }
     init();
-  }, []);
+  }, [showToast]);
 
   // Load messages when active conversation changes
   useEffect(() => {
@@ -78,12 +72,12 @@ export default function ChatPage() {
       try {
         const msgs = await api.getMessages(activeConversationId);
         setMessages(msgs);
-      } catch (err) {
+      } catch {
         showToast("Failed to load conversation history.", "error");
       }
     }
     loadMessages();
-  }, [activeConversationId]);
+  }, [activeConversationId, showToast]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -162,6 +156,7 @@ export default function ChatPage() {
 
   return (
     <div
+      className="chat-layout"
       style={{
         display: "grid",
         gridTemplateColumns: "260px 1fr",
@@ -171,7 +166,7 @@ export default function ChatPage() {
     >
       {/* Sessions Sidebar */}
       <div
-        className="card"
+        className="card chat-history"
         style={{
           display: "flex",
           flexDirection: "column",
@@ -241,7 +236,7 @@ export default function ChatPage() {
 
       {/* Main Chat Interface */}
       <div
-        className="card"
+        className="card chat-panel"
         style={{
           display: "flex",
           flexDirection: "column",
@@ -252,6 +247,7 @@ export default function ChatPage() {
       >
         {/* Scope and Mode Controls Header */}
         <div
+          className="chat-toolbar"
           style={{
             padding: "12px 20px",
             borderBottom: "1px solid var(--border-color)",
@@ -318,7 +314,7 @@ export default function ChatPage() {
         </div>
 
         {/* Messages Scroll Area */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
+        <div className="chat-messages" style={{ flex: 1, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "20px" }}>
           {messages.length === 0 ? (
             <div style={{ margin: "auto", textAlign: "center", maxWidth: "460px" }}>
               <div
@@ -349,6 +345,7 @@ export default function ChatPage() {
               return (
                 <div
                   key={msg.id}
+                  className={`chat-message${isUser ? " chat-message--user" : ""}`}
                   style={{
                     display: "flex",
                     gap: "12px",
@@ -357,6 +354,7 @@ export default function ChatPage() {
                   }}
                 >
                   <div
+                    className="chat-avatar"
                     style={{
                       width: "34px",
                       height: "34px",
@@ -373,6 +371,7 @@ export default function ChatPage() {
                   </div>
 
                   <div
+                    className="chat-message-content"
                     style={{
                       maxWidth: "75%",
                       display: "flex",
@@ -382,6 +381,7 @@ export default function ChatPage() {
                     }}
                   >
                     <div
+                      className={`chat-bubble${isUser ? " chat-bubble--user" : " chat-bubble--assistant"}`}
                       style={{
                         padding: "12px 18px",
                         borderRadius: "var(--radius-md)",
@@ -393,7 +393,7 @@ export default function ChatPage() {
                         border: isUser ? "none" : "1px solid var(--border-color)",
                       }}
                     >
-                      {msg.content}
+                      {isUser ? msg.content : <MarkdownContent>{msg.content}</MarkdownContent>}
                     </div>
 
                     {/* Grounded Source Citations (below assistant responses) */}
@@ -484,6 +484,7 @@ export default function ChatPage() {
 
         {/* Chat Input Bar */}
         <form
+          className="chat-composer"
           onSubmit={handleSendMessage}
           style={{
             padding: "16px 20px",
@@ -512,4 +513,3 @@ export default function ChatPage() {
     </div>
   );
 }
-

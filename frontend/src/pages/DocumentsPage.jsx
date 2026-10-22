@@ -113,7 +113,7 @@ export default function DocumentsPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="documents-page" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Top action bar */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
@@ -168,7 +168,7 @@ export default function DocumentsPage() {
           {documents.map((doc) => (
             <div
               key={doc.id}
-              className="card"
+              className="card document-card"
               style={{
                 display: "flex",
                 alignItems: "center",

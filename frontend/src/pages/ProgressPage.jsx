@@ -59,11 +59,11 @@ export default function ProgressPage() {
     name: s.subject_name.length > 15 ? s.subject_name.slice(0, 15) + "..." : s.subject_name,
     mastery: s.mastery_percentage,
     quizzes: s.quizzes_taken,
-    color: s.color || "#4f46e5",
+    color: s.color || "var(--accent-mint)",
   }));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
+    <div className="progress-page" style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
       {/* Top Banner */}
       <div>
         <h2 style={{ fontSize: "1.3rem", fontWeight: 700 }}>Learning Progress & Mastery Analytics</h2>
@@ -238,4 +238,3 @@ export default function ProgressPage() {
     </div>
   );
 }
-

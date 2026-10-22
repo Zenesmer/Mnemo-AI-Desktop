@@ -15,37 +15,25 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/subjects", label: "Subjects & Topics", icon: FolderKanban },
-  { to: "/documents", label: "Document Library", icon: FileText },
-  { to: "/chat", label: "AI Study Assistant", icon: BotMessageSquare },
-  { to: "/summaries", label: "AI Summaries", icon: Sparkles },
-  { to: "/flashcards", label: "Flashcards", icon: Layers },
-  { to: "/quizzes", label: "Quizzes", icon: GraduationCap },
-  { to: "/highlights", label: "Highlights & Bookmarks", icon: Highlighter },
-  { to: "/progress", label: "Progress Dashboard", icon: BarChart3 },
-  { to: "/planner", label: "Study Planner", icon: CalendarCheck },
-  { to: "/pomodoro", label: "Pomodoro Timer", icon: Timer },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, accent: "#2B8A5A" },
+  { to: "/subjects", label: "Subjects & Topics", icon: FolderKanban, accent: "#228C8A" },
+  { to: "/documents", label: "Document Library", icon: FileText, accent: "#3C70B3" },
+  { to: "/chat", label: "AI Study Assistant", icon: BotMessageSquare, accent: "#7855B4" },
+  { to: "/summaries", label: "AI Summaries", icon: Sparkles, accent: "#B27219" },
+  { to: "/flashcards", label: "Flashcards", icon: Layers, accent: "#C24E76" },
+  { to: "/quizzes", label: "Quizzes", icon: GraduationCap, accent: "#39845C" },
+  { to: "/highlights", label: "Highlights & Bookmarks", icon: Highlighter, accent: "#A87B13" },
+  { to: "/progress", label: "Progress Dashboard", icon: BarChart3, accent: "#168A79" },
+  { to: "/planner", label: "Study Planner", icon: CalendarCheck, accent: "#3B6FAF" },
+  { to: "/pomodoro", label: "Pomodoro Timer", icon: Timer, accent: "#C35B4D" },
+  { to: "/settings", label: "Settings", icon: Settings, accent: "#65766D" },
 ];
 
 export default function Sidebar({ isOpen, onClose }) {
   return (
     <aside className={`sidebar ${isOpen ? "open" : ""}`}>
-      <div className="sidebar-header">
-        <img className="brand-icon" src="/mnemo-logo.png" alt="Mnemo AI logo" />
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span className="brand-title">Mnemo AI</span>
-            <span className="brand-badge">CSE 299</span>
-          </div>
-          <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: "2px" }}>
-            Interactive Study Partner
-          </p>
-        </div>
-      </div>
-
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Study features">
+        <h2 className="sidebar-section-title">Features</h2>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -54,6 +42,7 @@ export default function Sidebar({ isOpen, onClose }) {
               to={item.to}
               onClick={onClose}
               className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+              style={{ "--nav-accent": item.accent }}
               end={item.to === "/dashboard"}
             >
               <Icon size={18} />

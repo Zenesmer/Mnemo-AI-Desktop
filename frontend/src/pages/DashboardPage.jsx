@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
@@ -7,17 +8,38 @@ import {
   Clock,
   GraduationCap,
   Layers,
-  ArrowRight,
-  BookOpen,
   BotMessageSquare,
   Timer,
-  CheckCircle2,
-  AlertTriangle,
   FolderKanban
 } from "lucide-react";
 
+const staggerVariants = {
+  hidden: {},
+  visible: {
+    transition: { delayChildren: 0.04, staggerChildren: 0.07 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 10 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.28, ease: "easeOut" },
+  },
+};
+
+const reducedMotionItemVariants = {
+  hidden: { opacity: 1, y: 0 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0 } },
+};
+
 export default function DashboardPage() {
   const { showToast } = useApp();
+  const shouldReduceMotion = useReducedMotion();
+  const dashboardItemVariants = shouldReduceMotion
+    ? reducedMotionItemVariants
+    : itemVariants;
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
     total_documents: 0,
@@ -35,26 +57,29 @@ export default function DashboardPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        setLoading(true);
         const res = await api.getProgressSummary();
         setData(res);
-      } catch (err) {
+      } catch {
         showToast("Failed to load dashboard metrics.", "error");
       } finally {
         setLoading(false);
       }
     }
     loadData();
-  }, []);
+  }, [showToast]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
+    <motion.div
+      variants={shouldReduceMotion ? undefined : staggerVariants}
+      initial={shouldReduceMotion ? false : "hidden"}
+      animate="visible"
+      style={{ display: "flex", flexDirection: "column", gap: "28px" }}
+    >
       {/* Welcome Banner */}
-      <div
-        className="card"
+      <motion.div
+        variants={dashboardItemVariants}
+        className="card dashboard-hero"
         style={{
-          background: "linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(6, 182, 212, 0.08))",
-          borderColor: "rgba(99, 102, 241, 0.3)",
           padding: "32px",
           display: "flex",
           justifyContent: "space-between",
@@ -65,7 +90,7 @@ export default function DashboardPage() {
       >
         <div>
           <h2 style={{ fontSize: "1.6rem", fontWeight: 700, marginBottom: "8px" }}>
-            Welcome back to Mnemo AI
+            Welcome back
           </h2>
           <p style={{ color: "var(--text-secondary)", maxWidth: "600px", fontSize: "0.95rem" }}>
             Your personal interactive AI study partner. Upload lecture materials, ask source-grounded questions, practice quizzes, and track your topic mastery.
@@ -81,18 +106,18 @@ export default function DashboardPage() {
             <span>Ask Study AI</span>
           </Link>
         </div>
-      </div>
+      </motion.div>
 
       {/* Top Metric Cards */}
-      <div className="grid-4">
-        <div className="card" style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+      <motion.div className="grid-4" variants={shouldReduceMotion ? undefined : staggerVariants}>
+        <motion.div className="card dashboard-metric dashboard-metric--documents" variants={dashboardItemVariants} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div
             style={{
               width: "48px",
               height: "48px",
               borderRadius: "var(--radius-md)",
-              backgroundColor: "rgba(79, 70, 229, 0.12)",
-              color: "var(--primary)",
+              backgroundColor: "var(--accent-sky-soft)",
+              color: "var(--accent-sky)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -108,16 +133,16 @@ export default function DashboardPage() {
               {loading ? "..." : data.total_documents}
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="card" style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <motion.div className="card dashboard-metric dashboard-metric--focus" variants={dashboardItemVariants} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div
             style={{
               width: "48px",
               height: "48px",
               borderRadius: "var(--radius-md)",
-              backgroundColor: "rgba(16, 185, 129, 0.12)",
-              color: "var(--success)",
+              backgroundColor: "var(--accent-mint-soft)",
+              color: "var(--accent-mint)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -133,16 +158,16 @@ export default function DashboardPage() {
               {loading ? "..." : `${data.total_study_minutes}m`}
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="card" style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <motion.div className="card dashboard-metric dashboard-metric--quiz" variants={dashboardItemVariants} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div
             style={{
               width: "48px",
               height: "48px",
               borderRadius: "var(--radius-md)",
-              backgroundColor: "rgba(245, 158, 11, 0.12)",
-              color: "var(--warning)",
+              backgroundColor: "var(--accent-amber-soft)",
+              color: "var(--accent-amber)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -158,16 +183,16 @@ export default function DashboardPage() {
               {loading ? "..." : `${data.average_quiz_score}%`}
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="card" style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <motion.div className="card dashboard-metric dashboard-metric--flashcards" variants={dashboardItemVariants} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div
             style={{
               width: "48px",
               height: "48px",
               borderRadius: "var(--radius-md)",
-              backgroundColor: "rgba(139, 92, 246, 0.12)",
-              color: "#8b5cf6",
+              backgroundColor: "var(--accent-lilac-soft)",
+              color: "var(--accent-lilac)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -183,13 +208,13 @@ export default function DashboardPage() {
               {loading ? "..." : `${data.flashcards_mastered} / ${data.total_flashcards_studied}`}
             </div>
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
       {/* Main Grid: Subject Mastery & Recent Activity */}
-      <div className="grid-2">
+      <motion.div className="grid-2" variants={shouldReduceMotion ? undefined : staggerVariants}>
         {/* Subject Mastery Overview */}
-        <div className="card">
+        <motion.div className="card" variants={dashboardItemVariants}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
             <h3 className="card-title">Subject Mastery</h3>
             <Link to="/progress" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
@@ -243,7 +268,7 @@ export default function DashboardPage() {
                     <div
                       style={{
                         height: "100%",
-                        width: `${Math.min(sub.mastery_percentage, 100)}%`,
+                        width: `${Math.min(100, Math.max(0, sub.mastery_percentage))}%`,
                         backgroundColor: sub.color || "var(--primary)",
                         borderRadius: "var(--radius-full)",
                         transition: "width 0.4s ease",
@@ -259,10 +284,10 @@ export default function DashboardPage() {
               ))}
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* Recent Activity Log */}
-        <div className="card">
+        <motion.div className="card" variants={dashboardItemVariants}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
             <h3 className="card-title">Recent Activity</h3>
             <Link to="/planner" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
@@ -301,8 +326,8 @@ export default function DashboardPage() {
                       width: "32px",
                       height: "32px",
                       borderRadius: "var(--radius-sm)",
-                      backgroundColor: act.type === "quiz" ? "rgba(245, 158, 11, 0.12)" : "rgba(79, 70, 229, 0.12)",
-                      color: act.type === "quiz" ? "var(--warning)" : "var(--primary)",
+                      backgroundColor: act.type === "quiz" ? "var(--accent-amber-soft)" : "var(--accent-lilac-soft)",
+                      color: act.type === "quiz" ? "var(--accent-amber)" : "var(--accent-lilac)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -326,9 +351,8 @@ export default function DashboardPage() {
               ))}
             </div>
           )}
-        </div>
-      </div>
-    </div>
+        </motion.div>
+      </motion.div>
+    </motion.div>
   );
 }
-

@@ -44,7 +44,7 @@ export default function SettingsPage() {
   }, []);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "900px" }}>
+    <div className="settings-page" style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "900px" }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
