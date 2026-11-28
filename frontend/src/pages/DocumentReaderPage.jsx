@@ -32,6 +32,7 @@ export default function DocumentReaderPage() {
   const [bookmarkTitle, setBookmarkTitle] = useState("");
   const [bookmarkPage, setBookmarkPage] = useState(1);
   const [bookmarkNote, setBookmarkNote] = useState("");
+  const locationLabel = document?.file_type === "pptx" ? "Slide" : "Page";
 
   useEffect(() => {
     async function loadDocumentData() {
@@ -165,7 +166,7 @@ export default function DocumentReaderPage() {
             <div style={{ display: "flex", gap: "10px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
               {document.subject_name && <span>Subject: <strong>{document.subject_name}</strong></span>}
               <span>•</span>
-              <span>{document.total_pages} {document.total_pages === 1 ? "Page" : "Pages"}</span>
+              <span>{document.total_pages} {locationLabel}{document.total_pages === 1 ? "" : "s"}</span>
               <span>•</span>
               <span>{chunks.length} Extracted Chunks</span>
             </div>
@@ -176,7 +177,7 @@ export default function DocumentReaderPage() {
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
           <button onClick={() => setShowBookmarkModal(true)} className="btn btn-secondary btn-sm">
             <Bookmark size={14} />
-            <span>Bookmark Page</span>
+            <span>Bookmark {locationLabel}</span>
           </button>
           <Link to={`/chat?document_id=${document.id}`} className="btn btn-primary btn-sm">
             <BotMessageSquare size={14} />
@@ -223,7 +224,7 @@ export default function DocumentReaderPage() {
                   }}
                 >
                   <span style={{ fontWeight: 600 }}>
-                    Page {chunk.page_number || 1} • {chunk.section_title || "General Section"}
+                    {`${locationLabel} ${chunk.page_number || 1} • ${chunk.section_title || "General Section"}`}
                   </span>
 
                   <button
@@ -287,7 +288,7 @@ export default function DocumentReaderPage() {
                       </p>
                     )}
                     <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", color: "var(--text-muted)", fontSize: "0.7rem" }}>
-                      <span>Page {h.page_number || 1}</span>
+                      <span>{locationLabel} {h.page_number || 1}</span>
                       <button
                         onClick={() => handleDeleteHighlight(h.id)}
                         style={{ background: "none", border: "none", color: "var(--danger)", cursor: "pointer" }}
@@ -310,7 +311,7 @@ export default function DocumentReaderPage() {
 
             {bookmarks.length === 0 ? (
               <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "8px" }}>
-                Save bookmarks to quickly jump to key pages.
+                Save bookmarks to quickly jump to key {locationLabel.toLowerCase()}s.
               </p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "12px" }}>
@@ -339,7 +340,7 @@ export default function DocumentReaderPage() {
                       </p>
                     )}
                     <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                      Page {b.page_number}
+                      {locationLabel} {b.page_number}
                     </span>
                   </div>
                 ))}
@@ -433,7 +434,7 @@ export default function DocumentReaderPage() {
         <div className="modal-overlay" onClick={() => setShowBookmarkModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ fontSize: "1.15rem", fontWeight: 700 }}>Add Page Bookmark</h3>
+              <h3 style={{ fontSize: "1.15rem", fontWeight: 700 }}>Add {locationLabel} Bookmark</h3>
               <button onClick={() => setShowBookmarkModal(false)} style={{ background: "none", border: "none", cursor: "pointer" }}>
                 <X size={18} />
               </button>
@@ -456,7 +457,7 @@ export default function DocumentReaderPage() {
 
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, marginBottom: "4px" }}>
-                  Page Number
+                  {locationLabel} Number
                 </label>
                 <input
                   type="number"

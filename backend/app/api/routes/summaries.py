@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.db.models import Summary, Document, DocumentChunk
 from app.schemas.summary import SummaryGenerateRequest, SummaryResponse
-from app.services.gemini_service import gemini_service
+from app.services.ai_content_service import ai_content_service
 
 router = APIRouter(prefix="/summaries", tags=["AI Summaries"])
 
@@ -43,7 +43,7 @@ def generate_summary(payload: SummaryGenerateRequest, db: Session = Depends(get_
     full_text = "\n\n".join(c.text_content for c in chunks)
 
     try:
-        content = gemini_service.generate_summary(
+        content = ai_content_service.generate_summary(
             text=full_text,
             summary_type=payload.summary_type
         )

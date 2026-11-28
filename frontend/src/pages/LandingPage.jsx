@@ -1,28 +1,40 @@
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Link } from "react-router-dom";
+import {
+  MessageSquareText,
+  Sparkles,
+  Timer,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  FileText,
+  Layers,
+} from "lucide-react";
 import "../styles/public-pages.css";
 
 const features = [
   {
     number: "01",
-    icon: "✧",
-    title: "AI Study Assistant",
+    icon: <MessageSquareText size={20} />,
+    title: "Grounded RAG Chat",
     description:
-      "Ask questions about your course materials and explore answers grounded in your documents.",
+      "Ask questions answered strictly from your uploaded materials with exact slide and page citations.",
   },
   {
     number: "02",
-    icon: "▤",
-    title: "Smarter Revision",
+    number: "02",
+    icon: <Sparkles size={20} />,
+    title: "Active Recall & Quizzes",
     description:
-      "Transform your notes into summaries, flashcards, and quizzes for active recall.",
+      "Generate high-yield revision flashcards and self-scoring practice exams with detailed explanations.",
   },
   {
     number: "03",
-    icon: "◷",
-    title: "Track Your Progress",
+    icon: <Timer size={20} />,
+    title: "Focus Timer & Mastery",
     description:
-      "Build consistent study habits with progress tracking, planning, and focused study sessions.",
+      "Log dedicated study hours with the drift-proof Pomodoro timer and monitor your topic retention metrics.",
   },
 ];
 
@@ -30,10 +42,10 @@ function Reveal({ children, delay = 0, className = "" }) {
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.65, delay, ease: "easeOut" }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.55, delay, ease: "easeOut" }}
     >
       {children}
     </motion.div>
@@ -41,76 +53,88 @@ function Reveal({ children, delay = 0, className = "" }) {
 }
 
 export default function LandingPage() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    setIsLoggedIn(Boolean(localStorage.getItem("mnemo_token")));
+  }, []);
+
   return (
     <main className="mnemo-landing">
       <div className="landing-grid" aria-hidden="true" />
       <div className="landing-orb orb-one" aria-hidden="true" />
       <div className="landing-orb orb-two" aria-hidden="true" />
 
+      {/* Navigation */}
       <header className="landing-nav">
         <Link to="/" className="landing-brand">
-          <img className="landing-logo" src="/mnemo-logo.png" alt="" />
+          <img className="landing-logo" src="/mnemo-logo.png" alt="Mnemo AI logo" />
           <span>mnemo<span className="brand-ai">.ai</span></span>
         </Link>
 
         <nav className="landing-nav-links" aria-label="Main navigation">
           <a href="#features">Features</a>
-          <a href="#how-it-works">How it works</a>
+          <a href="#how-it-works">How It Works</a>
         </nav>
 
         <div className="landing-nav-actions">
-          <Link to="/login" className="nav-login">Log in</Link>
-          <Link to="/login" className="button button-small">
-            Get started <span aria-hidden="true">↗</span>
-          </Link>
+          {isLoggedIn ? (
+            <Link to="/dashboard" className="button button-small">
+              Dashboard <ArrowRight size={14} />
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="nav-login">Log in</Link>
+              <Link to="/signup" className="button button-small">
+                Get started <ArrowRight size={14} />
+              </Link>
+            </>
+          )}
         </div>
       </header>
 
+      {/* Hero Section */}
       <section className="landing-hero">
         <div className="hero-copy">
           <motion.div
             className="eyebrow"
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
+            transition={{ duration: 0.5 }}
           >
             <span className="eyebrow-dot" />
-            YOUR PERSONAL AI STUDY SPACE
+            ACADEMIC AI STUDY PARTNER
           </motion.div>
 
           <motion.h1
-            initial={{ opacity: 0, y: 25 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.1 }}
+            transition={{ duration: 0.6, delay: 0.1 }}
           >
-            Your notes.
-            <br />
-            Your knowledge.
-            <br />
-            <span className="gradient-text">A smarter you.</span>
+            Turn course materials into <span className="gradient-text">an interactive study partner.</span>
           </motion.h1>
 
           <motion.p
             className="hero-description"
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.25 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
           >
-            Turn your course materials into an interactive study partner.
-            Ask questions, discover connections, and make every study session count.
+            Upload lecture slides and notes. Chat with grounded citations
+            and master concepts with active recall flashcards.
           </motion.p>
 
           <motion.div
             className="hero-actions"
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.4 }}
+            transition={{ duration: 0.6, delay: 0.3 }}
           >
-            <Link to="/login" className="button">
-              Start learning <span aria-hidden="true">→</span>
+            <Link to={isLoggedIn ? "/dashboard" : "/signup"} className="button">
+              {isLoggedIn ? "Open Dashboard" : "Start Learning Free"} <ArrowRight size={16} />
             </Link>
             <a href="#features" className="button button-quiet">
-              Explore features <span aria-hidden="true">↓</span>
+              Explore Features ↓
             </a>
           </motion.div>
 
@@ -118,134 +142,75 @@ export default function LandingPage() {
             className="hero-footnote"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.75 }}
+            transition={{ delay: 0.5 }}
           >
             <span className="status-pulse" />
-            One workspace for your learning journey
+            Designed strictly around your course materials · Zero hallucinations
           </motion.div>
         </div>
 
-        <div className="hero-visual" aria-label="Preview of the Mnemo AI study workspace">
-          <motion.div
-            className="visual-glow"
-            animate={{ scale: [1, 1.08, 1], opacity: [0.5, 0.8, 0.5] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-          />
-
-          <motion.div
-            className="preview-window"
-            initial={{ opacity: 0, scale: 0.92, rotateY: -8 }}
-            animate={{ opacity: 1, scale: 1, rotateY: 0 }}
-            transition={{ duration: 1, delay: 0.2, ease: "easeOut" }}
-          >
-            <div className="preview-topbar">
+        {/* Clean Showcase Preview */}
+        <motion.div
+          className="hero-visual"
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.7, delay: 0.2 }}
+        >
+          <div className="preview-showcase">
+            <div className="showcase-header">
               <div className="window-dots">
                 <span />
                 <span />
                 <span />
               </div>
-              <span className="preview-title">mnemo.ai / workspace</span>
-              <span className="preview-status">● ONLINE</span>
+              <span className="showcase-badge">
+                <Sparkles size={12} /> Study Workspace
+              </span>
             </div>
 
-            <div className="preview-content">
-              <aside className="preview-sidebar">
-                <img className="preview-mini-logo" src="/mnemo-logo.png" alt="" />
-                <span className="preview-nav active">⌂</span>
-                <span className="preview-nav">▤</span>
-                <span className="preview-nav">✧</span>
-                <span className="preview-nav">◷</span>
-              </aside>
-
-              <div className="preview-main">
-                <span className="preview-kicker">YOUR WORKSPACE</span>
-                <h3>Good to see you.</h3>
-                <p className="preview-subtitle">What would you like to learn today?</p>
-
-                <div className="preview-ai-card">
-                  <div className="ai-card-icon">✧</div>
-                  <div>
-                    <strong>AI Study Assistant</strong>
-                    <p>Ask anything about your materials</p>
-                  </div>
-                  <span className="ai-arrow">↗</span>
-                </div>
-
-                <div className="preview-stats">
-                  <div>
-                    <span className="stat-label">STUDY STREAK</span>
-                    <strong>07 <small>days</small></strong>
-                    <div className="mini-bars">
-                      {[35, 52, 42, 68, 48, 82, 60].map((height, index) => (
-                        <i key={index} style={{ height: `${height}%` }} />
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="stat-label">WEEKLY GOAL</span>
-                    <strong>72<small>%</small></strong>
-                    <div className="progress-track">
-                      <div className="progress-fill" />
-                    </div>
-                    <span className="stat-caption">Keep it going</span>
-                  </div>
-                </div>
-
-                <div className="preview-document">
-                  <span className="document-icon">▧</span>
-                  <div>
-                    <strong>Introduction to Machine Learning</strong>
-                    <p>Recently studied · Study notes</p>
-                  </div>
-                  <span className="document-check">✓</span>
-                </div>
+            <div className="showcase-item">
+              <div className="showcase-item-title">
+                <MessageSquareText size={15} color="#9ce6bb" />
+                <span>Source-Grounded Inquiry</span>
               </div>
+              <p className="showcase-item-desc">
+                “Explain Backpropagation in Neural Networks.”
+              </p>
+              <span className="showcase-citation">
+                Source: 5.Neural Networks.pptx · Slide 12
+              </span>
             </div>
-          </motion.div>
 
-          <motion.div
-            className="floating-card floating-card-top"
-            animate={{ y: [0, -10, 0], rotate: [2, 4, 2] }}
-            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-          >
-            <span className="float-icon">✧</span>
-            <span><strong>AI-powered</strong><small>Learning assistant</small></span>
-          </motion.div>
-
-          <motion.div
-            className="floating-card floating-card-bottom"
-            animate={{ y: [0, 9, 0], rotate: [-3, -1, -3] }}
-            transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-          >
-            <span className="float-check">✓</span>
-            <span><strong>Progress saved</strong><small>Your learning journey</small></span>
-          </motion.div>
-
-          <motion.div
-            className="orbit orbit-one"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 32, repeat: Infinity, ease: "linear" }}
-            aria-hidden="true"
-          >
-            <span />
-          </motion.div>
-        </div>
+            <div className="showcase-item">
+              <div className="showcase-item-title">
+                <CheckCircle2 size={15} color="#9ce6bb" />
+                <span>Active Recall Deck</span>
+              </div>
+              <p className="showcase-item-desc">
+                12 flashcards generated · 85% topic mastery score
+              </p>
+            </div>
+          </div>
+        </motion.div>
       </section>
 
+      {/* Features Grid */}
       <section className="landing-features" id="features">
         <Reveal className="section-intro">
-          <span className="section-label">YOUR STUDY TOOLKIT</span>
-          <h2>Less busywork. <span className="gradient-text">More understanding.</span></h2>
-          <p>Everything you need to turn information into real understanding, in one space.</p>
+          <span className="section-label">CORE STUDY CAPABILITIES</span>
+          <h2>Less passive reading. <span className="gradient-text">More understanding.</span></h2>
+          <p>
+            Mnemo AI organizes your course content into active recall tools that help you prepare for exams with confidence.
+          </p>
         </Reveal>
 
         <div className="feature-grid">
           {features.map((feature, index) => (
-            <Reveal key={feature.number} delay={index * 0.12}>
+            <Reveal key={feature.number} delay={index * 0.08}>
               <motion.article
                 className="feature-card"
-                whileHover={{ y: -7, borderColor: "rgba(126, 211, 176, 0.55)" }}
-                transition={{ duration: 0.22 }}
+                whileHover={{ y: -5, borderColor: "rgba(156, 230, 187, 0.45)" }}
+                transition={{ duration: 0.2 }}
               >
                 <div className="feature-card-top">
                   <span className="feature-icon">{feature.icon}</span>
@@ -260,26 +225,26 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* How It Works Section */}
       <section className="how-section" id="how-it-works">
         <Reveal className="how-copy">
           <span className="section-label">A BETTER WAY TO STUDY</span>
-          <h2>From course material to <span className="gradient-text">confidence.</span></h2>
+          <h2>From lecture notes to <span className="gradient-text">exam confidence.</span></h2>
           <p>
-            Bring your documents into one workspace. Use your study tools to
-            understand the concepts, test yourself, and keep track of your progress.
+            Upload your lecture slides and notes. Mnemo AI organizes and unlocks your course knowledge so you spend less time re-reading and more time mastering concepts.
           </p>
-          <Link to="/login" className="button">
-            Enter your study space <span aria-hidden="true">→</span>
+          <Link to={isLoggedIn ? "/dashboard" : "/login"} className="button">
+            {isLoggedIn ? "Open Dashboard" : "Enter Study Space"} <ArrowRight size={16} />
           </Link>
         </Reveal>
 
         <div className="steps-list">
           {[
-            ["01", "Bring your materials", "Keep your course documents together."],
-            ["02", "Study interactively", "Use AI assistance, summaries, flashcards, and quizzes."],
-            ["03", "Build momentum", "Plan sessions and follow your learning progress."],
+            ["01", "Upload Lecture Materials", "Drag and drop PDF notes, PowerPoint slides, Word documents, or text notes."],
+            ["02", "Study Interactively", "Query your documents with RAG citations grounded in page and slide content."],
+            ["03", "Test & Retain", "Flip active recall flashcards, take self-scoring practice quizzes, and track your topic mastery."],
           ].map(([number, title, description], index) => (
-            <Reveal key={number} delay={index * 0.12}>
+            <Reveal key={number} delay={index * 0.08}>
               <div className="step-item">
                 <span className="step-number">{number}</span>
                 <div>
@@ -293,13 +258,29 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* CTA Banner */}
+      <Reveal>
+        <section className="landing-cta-banner">
+          <h2>Ready to study smarter?</h2>
+          <p>
+            Join students turning hundreds of pages of lecture slides into an interactive, source-grounded learning partner.
+          </p>
+          <Link to={isLoggedIn ? "/dashboard" : "/login"} className="button">
+            {isLoggedIn ? "Open Your Workspace" : "Get Started Now"} <ArrowRight size={16} />
+          </Link>
+        </section>
+      </Reveal>
+
+      {/* Footer */}
       <footer className="landing-footer">
         <Link to="/" className="landing-brand">
-          <img className="landing-logo" src="/mnemo-logo.png" alt="" />
+          <img className="landing-logo" src="/mnemo-logo.png" alt="Mnemo AI logo" />
           <span>mnemo<span className="brand-ai">.ai</span></span>
         </Link>
-        <span>Make learning feel more human.</span>
-        <Link to="/login">Log in ↗</Link>
+        <span>Interactive Academic Study Partner · CSE 299 Junior Design</span>
+        <Link to={isLoggedIn ? "/dashboard" : "/login"}>
+          {isLoggedIn ? "Dashboard ↗" : "Log in ↗"}
+        </Link>
       </footer>
     </main>
   );

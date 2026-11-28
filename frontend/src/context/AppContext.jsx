@@ -41,12 +41,15 @@ export function AppProvider({ children }) {
     try {
       await api.getHealth();
       const dbRes = await api.getDbHealth().catch(() => ({ status: "error" }));
-      const aiRes = await api.getAiHealth().catch(() => ({ gemini_api_configured: false }));
+      const aiRes = await api.getAiHealth().catch(() => ({
+        ai_ready: false,
+        gemini_api_configured: false,
+      }));
 
       setHealth({
         backend: "connected",
         db: dbRes.status,
-        ai: aiRes.gemini_api_configured,
+        ai: aiRes.ai_ready ?? aiRes.gemini_api_configured,
         aiMessage: aiRes.message,
       });
     } catch {

@@ -6,7 +6,7 @@ from app.db.models import FlashcardDeck, Flashcard, Document, DocumentChunk, Top
 from app.schemas.flashcard import (
     FlashcardGenerateRequest, FlashcardResponse, FlashcardDeckResponse, FlashcardReviewUpdate
 )
-from app.services.gemini_service import gemini_service
+from app.services.ai_content_service import ai_content_service
 
 router = APIRouter(prefix="/flashcards", tags=["Flashcards"])
 
@@ -76,9 +76,9 @@ def generate_flashcard_deck(payload: FlashcardGenerateRequest, db: Session = Dep
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please select a document or subject.")
 
-    # 2. Call Gemini
+    # 2. Generate flashcards via active AI provider
     try:
-        raw_cards = gemini_service.generate_flashcards(text=text_corpus, count=payload.count)
+        raw_cards = ai_content_service.generate_flashcards(text=text_corpus, count=payload.count)
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
     except Exception as e:

@@ -1,6 +1,7 @@
 import datetime
 from sqlalchemy import (
-    Column, Integer, String, Text, Boolean, Float, DateTime, ForeignKey, JSON
+    Column, Integer, String, Text, Boolean, Float, DateTime, ForeignKey, JSON,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 from app.db.database import Base
@@ -43,13 +44,15 @@ class Document(Base):
     __tablename__ = "documents"
 
     id = Column(Integer, primary_key=True, index=True)
+    owner_user_id = Column(Integer, nullable=True, index=True)
     subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True)
     topic_id = Column(Integer, ForeignKey("topics.id", ondelete="SET NULL"), nullable=True)
     filename = Column(String(255), nullable=False)
     original_name = Column(String(255), nullable=False)
-    file_type = Column(String(20), nullable=False)  # pdf, docx, txt
+    file_type = Column(String(20), nullable=False)  # pdf, docx, pptx, txt
     file_size = Column(Integer, nullable=False)      # bytes
     file_path = Column(String(500), nullable=False)
+    source_metadata = Column(JSON, nullable=True)
     status = Column(String(30), default="uploading") # uploading, processing, ready, failed
     error_message = Column(Text, nullable=True)
     total_pages = Column(Integer, default=1)

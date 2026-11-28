@@ -9,7 +9,7 @@ from app.schemas.quiz import (
     QuizGenerateRequest, QuizResponse, QuizQuestionResponse,
     QuizAttemptRequest, QuizAttemptResponse, QuizAttemptAnswerDetail
 )
-from app.services.gemini_service import gemini_service
+from app.services.ai_content_service import ai_content_service
 
 router = APIRouter(tags=["Quizzes"])
 
@@ -49,12 +49,13 @@ def generate_quiz(payload: QuizGenerateRequest, db: Session = Depends(get_db)):
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please select a document or subject.")
 
-    # 2. Call Gemini
+    # 2. Generate quiz questions via active AI provider
     try:
-        raw_questions = gemini_service.generate_quiz(
+        raw_questions = ai_content_service.generate_quiz(
             text=text_corpus,
             question_count=payload.question_count,
-            question_type=payload.question_type
+            question_type=payload.question_type,
+            difficulty=payload.difficulty,
         )
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))

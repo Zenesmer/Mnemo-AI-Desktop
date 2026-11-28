@@ -5,11 +5,13 @@ from pydantic import BaseModel, Field
 class SourceCitation(BaseModel):
     document_id: int
     document_name: str
+    source_type: str = ""
     chunk_id: int
     page_number: Optional[int] = None
     section_title: Optional[str] = None
     excerpt: str
     similarity_score: Optional[float] = None
+    source_url: Optional[str] = None
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)

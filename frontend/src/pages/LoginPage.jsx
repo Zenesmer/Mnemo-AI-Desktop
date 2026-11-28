@@ -1,7 +1,8 @@
 
 import { useState } from "react";
 import { motion } from "motion/react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { api } from "../services/api";
 import "../styles/public-pages.css";
 
 export default function LoginPage() {
@@ -11,6 +12,8 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const isSignup = location.pathname === "/signup";
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -18,27 +21,10 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(
-        "http://127.0.0.1:8000/api/auth/login",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim(),
-            password,
-          }),
-        }
-      );
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail || "Login failed. Please check your credentials."
-        );
-      }
+      const data = await (isSignup ? api.register : api.login)({
+        email: email.trim(),
+        password,
+      });
 
       // Save the JWT token and user information.
       localStorage.setItem("mnemo_token", data.access_token);
@@ -46,12 +32,12 @@ export default function LoginPage() {
 
       setPassword("");
 
-      // Navigate to the dashboard after successful login.
+      // Registration returns an authenticated session, just like login.
       navigate("/dashboard", { replace: true });
     } catch (error) {
       setMessage(
         error.message ||
-          "Could not connect to FastAPI. Check whether the backend is running."
+          "Could not connect to Mnemo AI. Check whether the backend is running."
       );
     } finally {
       setIsLoading(false);
@@ -140,12 +126,16 @@ export default function LoginPage() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.65, delay: 0.1 }}
         >
-          <span className="login-card-overline">WELCOME BACK</span>
+          <span className="login-card-overline">
+            {isSignup ? "GET STARTED" : "WELCOME BACK"}
+          </span>
 
-          <h2>Log in to Mnemo AI</h2>
+          <h2>{isSignup ? "Create your account" : "Log in to Mnemo AI"}</h2>
 
           <p className="login-subtitle">
-            Enter your details to continue your learning journey.
+            {isSignup
+              ? "Create an account to start your learning journey."
+              : "Enter your details to continue your learning journey."}
           </p>
 
           <form onSubmit={handleSubmit} className="login-form">
@@ -163,18 +153,22 @@ export default function LoginPage() {
 
             <div className="password-label-row">
               <label htmlFor="password">Password</label>
-              <span className="coming-soon">
-                Password recovery coming next
-              </span>
+              {isSignup ? (
+                <span className="coming-soon">At least 8 characters</span>
+              ) : (
+                <span className="coming-soon">Password recovery coming next</span>
+              )}
             </div>
 
             <input
               id="password"
               type="password"
-              autoComplete="current-password"
-              placeholder="Enter your password"
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              placeholder={isSignup ? "Create a password" : "Enter your password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
+              minLength={isSignup ? 8 : undefined}
+              maxLength={128}
               required
             />
 
@@ -183,7 +177,9 @@ export default function LoginPage() {
               className="button login-submit"
               disabled={isLoading}
             >
-              {isLoading ? "Logging in..." : "Log in"}
+              {isLoading
+                ? isSignup ? "Creating account..." : "Logging in..."
+                : isSignup ? "Create account" : "Log in"}
             </button>
           </form>
 
@@ -198,8 +194,10 @@ export default function LoginPage() {
           </div>
 
           <p className="login-back-note">
-            New to Mnemo AI? Account registration will be added with the
-            secure authentication backend.
+            {isSignup ? "Already have an account? " : "New to Mnemo AI? "}
+            <Link to={isSignup ? "/login" : "/signup"}>
+              {isSignup ? "Log in" : "Create an account"}
+            </Link>
           </p>
 
           <Link to="/" className="login-home-link">

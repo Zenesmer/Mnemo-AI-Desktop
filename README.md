@@ -12,15 +12,15 @@ Mnemo AI is an AI-powered study assistant inspired by NotebookLM, designed to ma
 
 University students regularly accumulate hundreds of pages of lecture slides, textbook readings, and research papers across diverse subjects. Traditional study methods often lead to passive reading, cognitive fatigue, and difficulty testing retention before exams. Furthermore, generic language models frequently hallucinate facts or fail to reference course-specific syllabi and instructor materials.
 
-**Mnemo AI** solves this problem by providing a locally runnable, source-grounded academic study platform. Using **Retrieval-Augmented Generation (RAG)**, students can upload their actual PDF, DOCX, and TXT course documents, query them conversationally, and receive verifiable answers supported by explicit page and chunk citations. Beyond question-answering, Mnemo AI generates structured summaries, interactive study flashcards, self-scoring practice quizzes, and logs student progress to quantify topic mastery.
+**Mnemo AI** solves this problem by providing a locally runnable, source-grounded academic study platform. Using **Retrieval-Augmented Generation (RAG)**, students can upload their actual PDF, DOCX, PPTX, and TXT course documents, query them conversationally, and receive verifiable answers supported by explicit page, slide, and chunk citations. Beyond question-answering, Mnemo AI generates structured summaries, interactive study flashcards, self-scoring practice quizzes, and logs student progress to quantify topic mastery.
 
 ---
 
 ## 2. Key Features
 
-- **Document Processing Pipeline**: Page- and section-aware text extraction for PDF, DOCX, and TXT files with overlap that preserves word boundaries.
-- **True Retrieval-Augmented Generation (RAG)**: Batches document and query embeddings with `gemini-embedding-001`, indexes them in **ChromaDB**, and provides cosine-similarity retrieval with threshold filtering.
-- **Source-Grounded AI Assistant**: Integrates **Google Gemini 2.5 Flash** with strict anti-hallucination guardrails, verifiable page citations, and multiple study modes (*Standard*, *Explain Simply*, *Step-by-Step*, *With Examples*).
+- **Document Processing Pipeline**: Page-, slide-, and section-aware text extraction for PDF, DOCX, PPTX, and TXT files with overlap that preserves word boundaries. PowerPoint slide text, titles, and table cells retain slide citations; embedded images and diagrams are not OCR-processed.
+- **True Retrieval-Augmented Generation (RAG)**: Batches document and query embeddings with local `nomic-embed-text` by default, indexes them in **ChromaDB**, and provides cosine-similarity retrieval with threshold filtering.
+- **Provider-Selectable AI**: Uses local **Ollama** models (`qwen2.5:3b` and `nomic-embed-text`) by default for chat, summaries, flashcards, quizzes, and embeddings; **Google Gemini** is an optional cloud provider.
 - **Honest Insufficient Context Guardrail**: Clearly notifies the student when uploaded materials lack sufficient evidence rather than inventing answers.
 - **AI Summary Generator**: Produces executive, detailed, key-concept, and revision-note summaries.
 - **Interactive Flashcards**: Active recall study board with 3D flip cards, shuffle, mastery tracking (*Known* vs *Review*), and deck creation.
@@ -41,8 +41,8 @@ University students regularly accumulate hundreds of pages of lecture slides, te
 | **Backend API** | Python 3.12+, FastAPI, Pydantic v2, Uvicorn, Python-Multipart |
 | **Relational Database** | PostgreSQL (default) / SQLite (automatic local fallback), SQLAlchemy 2.0 |
 | **Vector Database** | ChromaDB (persistent local cosine vector storage) |
-| **AI & Embeddings** | Google Gemini API (`gemini-2.5-flash` & `gemini-embedding-001`) via `google-genai` SDK |
-| **Document Processing** | PyPDF, python-docx |
+| **AI & Embeddings** | Local Ollama (`qwen2.5:3b`, `nomic-embed-text`) by default; optional Google Gemini API |
+| **Document Processing** | PyPDF, python-docx, python-pptx |
 | **Testing** | Pytest, HTTPX |
 
 ---
@@ -58,10 +58,10 @@ flowchart TD
 
     subgraph Server ["FastAPI Backend (port 8000)"]
         Routes["37 REST API Endpoints"]
-        DocService["Document Extraction (PDF/DOCX/TXT)"]
+        DocService["Document Extraction (PDF/DOCX/PPTX/TXT)"]
         Chunker["Sentence-Boundary Text Chunker"]
         RAG["RAG Orchestrator"]
-        Gemini["Google Gemini Client"]
+        AIProvider["Ollama (local) or Gemini (optional)"]
     end
 
     subgraph Storage ["Persistent Data Stores"]
@@ -82,19 +82,19 @@ flowchart TD
     Chunker --> PG
 
     RAG --> Chroma
-    RAG --> Gemini
-    Gemini --> RAG
+    RAG --> AIProvider
+    AIProvider --> RAG
 ```
 
 ### The RAG Workflow Explained
-1. **Upload & Extract**: The user uploads a course document. `pypdf` extracts text while tracking page numbers (1-indexed); `python-docx` extracts paragraphs while preserving section headers.
+1. **Upload & Extract**: The user uploads a course document. `pypdf` extracts text while tracking page numbers (1-indexed); `python-docx` extracts paragraphs while preserving section headers; `python-pptx` extracts slide text and table cells while tracking slide numbers.
 2. **Chunking**: Extracted pages and document sections are partitioned into overlapping chunks (800 characters, 150-character overlap) at natural boundaries without splitting words.
-3. **Vectorization**: Chunks are embedded in batches of up to 100 using `gemini-embedding-001` at 768 dimensions and stored in ChromaDB along with source metadata. Relational chunk records are simultaneously saved in PostgreSQL.
+3. **Vectorization**: Chunks are embedded in batches of up to 100 using the configured provider (`nomic-embed-text` with Ollama by default, or Gemini embeddings) and stored in ChromaDB along with source metadata. Relational chunk records are simultaneously saved in PostgreSQL or local SQLite.
 4. **Query Embedding & Retrieval**: When the student asks a question, the query is vectorized and ChromaDB executes a cosine-similarity search. Chunks scoring below the similarity threshold (0.35) are filtered out.
-5. **Context Assembly & Grounding**: Retrieved chunks are assembled into a structured reference context. Gemini is instructed via system rules to answer exclusively using the supplied evidence and to append exact chunk identifiers.
+5. **Context Assembly & Grounding**: Retrieved chunks are assembled into a structured reference context. The selected AI provider is instructed to answer exclusively using the supplied evidence and to append exact chunk identifiers.
 6. **Citation Verification**: The backend validates returned citations against retrieved chunk IDs; it does not invent citations when the model omits them.
 
-Legacy ChromaDB chunks without current embedding metadata are re-embedded from their stored text on the first RAG query after upgrading. A valid `GEMINI_API_KEY` is required; indexing and retrieval now return explicit errors instead of creating non-semantic fallback vectors.
+Legacy ChromaDB chunks without current embedding metadata are re-embedded from their stored text on the first RAG query after upgrading. Ollama mode needs no API key; indexing and retrieval report an error if Ollama or the configured embedding model is unavailable. Gemini mode requires a valid `GEMINI_API_KEY`.
 
 ---
 
@@ -134,7 +134,7 @@ Mnemo AI/
 │   │       ├── document_service.py
 │   │       ├── embedding_service.py
 │   │       ├── retrieval_service.py
-│   │       ├── gemini_service.py
+│   │       ├── ai_content_service.py
 │   │       └── rag_service.py
 │   ├── tests/                   # Automated pytest suite (11 test cases)
 │   ├── requirements.txt         # Pinned Python dependencies
@@ -168,55 +168,90 @@ node -v
 npm -v
 ```
 
-### Step 2: Configure Environment Variables
-In the `backend/` directory, create or edit `.env`:
+### Step 2: Configure the AI Provider
+From the project root, copy the backend environment template:
 ```powershell
-cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\backend"
-copy .env.example .env
+Set-Location .\backend
+Copy-Item .env.example .env
 ```
-Open `backend/.env` and configure:
+The default configuration uses local Ollama. Ensure these settings are present in `backend/.env`:
 ```ini
-# PostgreSQL (or keep default for automatic SQLite fallback)
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mnemo_ai
-SQLITE_FALLBACK=True
-
-# Google Gemini API Key (Get free key from https://aistudio.google.com/)
-GEMINI_API_KEY=your_actual_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
-EMBEDDING_MODEL=gemini-embedding-001
+AI_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:3b
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text
 ```
+Install Ollama, then download the models once (the first download needs internet):
+```powershell
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+```
+To use Gemini instead, set `AI_PROVIDER=gemini` and configure `GEMINI_API_KEY` in `backend/.env`.
 
 ### Step 3: Start the FastAPI Backend
-Open a **first terminal** in VS Code:
+Keep the terminal in `backend/` and create the Python environment:
 ```powershell
-cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\backend"
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --port 8000
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000
 ```
-> *(Alternative without activating)*:  
-> `.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000`
 
 The interactive API documentation will be available at:  
 👉 **http://127.0.0.1:8000/docs**
 
 ### Step 4: Start the React Frontend
-Open a **second terminal** in VS Code:
+Open a **second terminal** at the project root:
 ```powershell
-cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\frontend"
+Set-Location .\frontend
+npm install
 npm run dev
 ```
-Open your browser and navigate to:  
+This keeps the normal website workflow available at:
 👉 **http://localhost:5173**
 
 ---
 
+## Windows Desktop Development Shell
+
+The Electron shell starts the FastAPI backend and frontend automatically, checks Ollama readiness, and stops its child processes when the window closes. The same project remains available in a browser using the web steps above.
+
+From `frontend/`, install dependencies once:
+```powershell
+npm install
+```
+
+Development desktop mode:
+```powershell
+npm run desktop:dev
+```
+
+Production-style local desktop mode:
+```powershell
+npm run build
+npm run desktop
+```
+
+Build a Windows installer with:
+```powershell
+npm run dist:win
+```
+
+The installer includes the app and Ollama installer, but not the model weights. Install Ollama and download both models before going offline; afterward the desktop app can run its AI features locally without an internet connection. The app's **Settings → Models** controls can install missing models.
+
 ## 8. Running the Automated Test Suite
 
-The test suite validates text extraction, overlap-safe chunking, page and heading preservation, semantic embedding behavior, citation validation, backend quiz scoring, and API health:
+The test suite validates text extraction, overlap-safe chunking, page and slide preservation, semantic embedding behavior, citation validation, backend quiz scoring, and API health:
 ```powershell
-cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\backend"
+Set-Location .\backend
 .\.venv\Scripts\pytest.exe -v
 ```
+
+### Verify PowerPoint support manually
+1. Start the backend and frontend using the commands above.
+2. Open **Documents → Upload Document** and select a `.pptx` file under the configured upload-size limit.
+3. Confirm processing completes and the source card shows the slide count.
+4. Open **Read** to verify slide numbers, titles, and extracted text; ask a question in **Ask AI** to check slide-aware citations.
 
 ---
 
@@ -226,6 +261,7 @@ cd "c:\Users\hp\OneDrive\Desktop\STUDY MATERIALS\CSE299\Mnemo AI\backend"
 |---|---|---|
 | **"Could not connect to Python backend"** | FastAPI server is not running on port 8000. | Open a terminal, run `uvicorn app.main:app --reload --port 8000`. |
 | **"password authentication failed for user postgres"** | Local PostgreSQL password differs from default. | Set your PostgreSQL password in `backend/.env`. Note: The system automatically falls back to SQLite so you can continue studying without disruption! |
-| **"GEMINI_API_KEY is not configured"** | The API key placeholder is still in `.env`. | Obtain a free key from Google AI Studio and paste it into `backend/.env` under `GEMINI_API_KEY`. |
-| **Document processing fails during embedding** | The key is missing/invalid, or `EMBEDDING_MODEL` names an unavailable model. | Set `GEMINI_API_KEY` and use `EMBEDDING_MODEL=gemini-embedding-001`; the error is now shown instead of silently storing non-semantic vectors. |
+| **Ollama or Qwen is not ready** | Ollama is not running or `qwen2.5:3b` / `nomic-embed-text` is missing. | Start Ollama and run `ollama pull qwen2.5:3b` and `ollama pull nomic-embed-text`; confirm readiness in **Settings → Run Diagnostics**. |
+| **"GEMINI_API_KEY is not configured"** | Gemini was selected without an API key. | For local use, set `AI_PROVIDER=ollama`; otherwise add a valid key to `backend/.env`. |
+| **Document processing fails during embedding** | The selected embedding provider or model is unavailable. | In Ollama mode, start Ollama and install `nomic-embed-text`. In Gemini mode, verify `GEMINI_API_KEY` and `EMBEDDING_MODEL`. |
 | **"This PDF appears to be a scanned image"** | PDF has no selectable text layer. | Use native digital PDFs or export from Word/PowerPoint. Scanned image documents require OCR pre-processing. |

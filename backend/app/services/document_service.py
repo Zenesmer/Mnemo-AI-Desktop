@@ -5,6 +5,8 @@ from typing import List, Dict, Any, Tuple
 from pathlib import Path
 from pypdf import PdfReader
 import docx
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 class DocumentService:
     @staticmethod
@@ -76,6 +78,17 @@ class DocumentService:
                 else:
                     current_paragraphs.append(text)
 
+            for table_index, table in enumerate(doc.tables, start=1):
+                table_rows = [
+                    " | ".join(cell.text.strip() for cell in row.cells)
+                    for row in table.rows
+                ]
+                table_text = "\n".join(row for row in table_rows if row.strip(" |"))
+                if table_text:
+                    current_paragraphs.append(
+                        f"Table {table_index}\n{table_text}"
+                    )
+
             if current_paragraphs:
                 sections_data.append({
                     "page": len(sections_data) + 1,
@@ -141,6 +154,63 @@ class DocumentService:
 
         return pages_data
 
+    @staticmethod
+    def _extract_powerpoint_shape_text(shape) -> List[str]:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            return [
+                text
+                for grouped_shape in shape.shapes
+                for text in DocumentService._extract_powerpoint_shape_text(grouped_shape)
+            ]
+
+        text_parts = []
+        if shape.has_text_frame:
+            paragraphs = [
+                paragraph.text.strip()
+                for paragraph in shape.text_frame.paragraphs
+                if paragraph.text.strip()
+            ]
+            if paragraphs:
+                text_parts.append("\n".join(paragraphs))
+
+        if shape.has_table:
+            rows = [
+                " | ".join(cell.text.strip() for cell in row.cells)
+                for row in shape.table.rows
+            ]
+            table_text = "\n".join(row for row in rows if row.strip(" |"))
+            if table_text:
+                text_parts.append(table_text)
+
+        return text_parts
+
+    @classmethod
+    def extract_text_from_pptx(cls, file_path: str) -> List[Dict[str, Any]]:
+        try:
+            presentation = Presentation(file_path)
+        except Exception as e:
+            raise ValueError(f"Failed to open PowerPoint presentation: {str(e)}") from e
+
+        slides_data = []
+        for slide_number, slide in enumerate(presentation.slides, start=1):
+            title_shape = slide.shapes.title
+            slide_title = title_shape.text.strip() if title_shape and title_shape.text.strip() else ""
+            text_parts = [
+                text
+                for shape in slide.shapes
+                for text in cls._extract_powerpoint_shape_text(shape)
+            ]
+            slides_data.append({
+                "page": slide_number,
+                "text": "\n\n".join(text_parts),
+                "section": (slide_title or f"Slide {slide_number}")[:255],
+            })
+
+        if not any(slide["text"].strip() for slide in slides_data):
+            raise ValueError("The PowerPoint presentation does not contain any readable text.")
+
+        return slides_data
+
     @classmethod
     def extract_text(cls, file_path: str, file_type: str) -> List[Dict[str, Any]]:
         file_type = file_type.lower().lstrip(".")
@@ -150,8 +220,10 @@ class DocumentService:
             return cls.extract_text_from_docx(file_path)
         elif file_type == "txt":
             return cls.extract_text_from_txt(file_path)
+        elif file_type == "pptx":
+            return cls.extract_text_from_pptx(file_path)
         else:
-            raise ValueError(f"Unsupported file type: {file_type}. Supported types are PDF, DOCX, TXT.")
+            raise ValueError(f"Unsupported file type: {file_type}. Supported types are PDF, DOCX, PPTX, TXT.")
 
     @staticmethod
     def chunk_text(

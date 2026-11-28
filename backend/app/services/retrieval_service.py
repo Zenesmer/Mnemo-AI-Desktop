@@ -8,7 +8,7 @@ from app.services.embedding_service import embedding_service
 logger = logging.getLogger(__name__)
 
 class RetrievalService:
-    EMBEDDING_VERSION = 2
+    EMBEDDING_VERSION = 3
 
     def __init__(self):
         self.chroma_path = settings.CHROMA_PATH
@@ -32,7 +32,9 @@ class RetrievalService:
         document_id: int,
         subject_id: Optional[int],
         source_filename: str,
-        chunks: List[Dict[str, Any]]
+        chunks: List[Dict[str, Any]],
+        source_type: Optional[str] = None,
+        owner_user_id: Optional[int] = None,
     ) -> List[str]:
         """
         Store chunks in ChromaDB with their embeddings and metadata.
@@ -58,12 +60,16 @@ class RetrievalService:
                 "page_number": chunk.get("page", 1),
                 "section_title": chunk.get("section", "") or "",
                 "source_filename": source_filename,
+                "embedding_provider": embedding_service.provider,
                 "embedding_model": embedding_service.model,
                 "embedding_version": self.EMBEDDING_VERSION,
             }
+            if owner_user_id is not None:
+                meta["owner_user_id"] = owner_user_id
             if subject_id is not None:
                 meta["subject_id"] = subject_id
-                
+            if source_type is not None:
+                meta["source_type"] = source_type
             metadatas.append(meta)
 
         # Generate embeddings
@@ -101,7 +107,8 @@ class RetrievalService:
             legacy_indexes = [
                 index
                 for index, metadata in enumerate(metadatas)
-                if (metadata or {}).get("embedding_model") != embedding_service.model
+                if (metadata or {}).get("embedding_provider") != embedding_service.provider
+                or (metadata or {}).get("embedding_model") != embedding_service.model
                 or (metadata or {}).get("embedding_version") != self.EMBEDDING_VERSION
             ]
             if not legacy_indexes:
@@ -113,6 +120,7 @@ class RetrievalService:
             legacy_metadata = [dict(metadatas[index] or {}) for index in legacy_indexes]
             vectors = embedding_service.embed_texts(legacy_documents)
             for metadata in legacy_metadata:
+                metadata["embedding_provider"] = embedding_service.provider
                 metadata["embedding_model"] = embedding_service.model
                 metadata["embedding_version"] = self.EMBEDDING_VERSION
 
@@ -141,6 +149,7 @@ class RetrievalService:
         query: str,
         subject_id: Optional[int] = None,
         document_id: Optional[int] = None,
+        owner_user_id: Optional[int] = None,
         top_k: int = 5,
         similarity_threshold: Optional[float] = None
     ) -> List[Dict[str, Any]]:
@@ -155,15 +164,31 @@ class RetrievalService:
 
         self._reindex_legacy_embeddings(collection)
 
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Retrieval query cannot be empty.")
+        if top_k <= 0:
+            raise ValueError("top_k must be greater than zero.")
+
         if similarity_threshold is None:
             similarity_threshold = settings.SIMILARITY_THRESHOLD
+        if not 0.0 <= similarity_threshold <= 1.0:
+            raise ValueError("similarity_threshold must be between 0 and 1.")
 
-        # Build filter
-        where_clause = None
+        # Build exact metadata filters. Combining filters avoids cross-document
+        # and cross-user results in subjects or the global document scope.
+        filters: Dict[str, Any] = {}
+        if owner_user_id is not None:
+            filters["owner_user_id"] = owner_user_id
         if document_id is not None:
-            where_clause = {"document_id": document_id}
+            filters["document_id"] = document_id
         elif subject_id is not None:
-            where_clause = {"subject_id": subject_id}
+            filters["subject_id"] = subject_id
+        filters["source_type"] = {"$in": ["pdf", "docx", "pptx", "txt"]}
+
+        where_clause = {"$and": [
+            {key: value}
+            for key, value in filters.items()
+        ]}
 
         # Embed query
         query_vec = embedding_service.embed_text(query)
@@ -199,6 +224,7 @@ class RetrievalService:
                 "text": documents[i],
                 "document_id": meta.get("document_id"),
                 "source_filename": meta.get("source_filename", "Uploaded Document"),
+                "source_type": meta.get("source_type", ""),
                 "page_number": meta.get("page_number", 1),
                 "section_title": meta.get("section_title", ""),
                 "chunk_index": meta.get("chunk_index", 0),

@@ -7,7 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop": "electron .",
+    "desktop:dev": "electron . --dev",
+    "build:backend": "cd ../backend && python -m pip install pyinstaller && python -m PyInstaller --noconfirm mnemo-backend.spec",
+    "dist:win:unpacked": "npm run build && npm run build:backend && electron-builder --win --dir",
+    "prepare:ollama": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"New-Item -ItemType Directory -Force -Path resources/ollama | Out-Null; Invoke-WebRequest -UseBasicParsing -Uri https://ollama.com/download/OllamaSetup.exe -OutFile resources/ollama/OllamaSetup.exe\"",
+    "dist:win": "npm run build && npm run build:backend && npm run prepare:ollama && electron-builder --win"
   },
   "dependencies": {
     "lucide-react": "^1.59.0",
@@ -28,6 +34,48 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.6",
     "globals": "^17.12.0",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
     "vite": "^8.3.0"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.mnemo.ai",
+    "productName": "Mnemo AI",
+    "directories": {
+      "output": "release-final-2"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/dist/mnemo-backend",
+        "to": "backend",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "resources",
+        "to": "resources",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "${productName}-${version}-Setup-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mnemo AI"
+    }
   }
 }

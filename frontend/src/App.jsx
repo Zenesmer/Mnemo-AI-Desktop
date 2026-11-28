@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AppProvider } from "./context/AppContext";
+import ErrorBoundary from "./components/ErrorBoundary";
 import AppLayout from "./layouts/AppLayout";
 
 import LandingPage from "./pages/LandingPage";
@@ -24,35 +25,38 @@ import "./styles/theme.css";
 
 export default function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* New public landing and login pages */}
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* New public landing and login pages */}
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<LoginPage />} />
 
-         
-        {/* Existing application and study dashboard */}
-        <Route element={<RequireAuth />}>
-          <Route element={<AppLayout />}>
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="subjects" element={<SubjectsPage />} />
-            <Route path="documents" element={<DocumentsPage />} />
-            <Route path="documents/:id" element={<DocumentReaderPage />} />
-            <Route path="chat" element={<ChatPage />} />
-            <Route path="summaries" element={<SummariesPage />} />
-            <Route path="flashcards" element={<FlashcardsPage />} />
-            <Route path="quizzes" element={<QuizzesPage />} />
-            <Route path="highlights" element={<HighlightsPage />} />
-            <Route path="progress" element={<ProgressPage />} />
-            <Route path="planner" element={<PlannerPage />} />
-            <Route path="pomodoro" element={<PomodoroPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+           
+          {/* Existing application and study dashboard */}
+          <Route element={<RequireAuth />}>
+            <Route element={<AppLayout />}>
+              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="subjects" element={<SubjectsPage />} />
+              <Route path="documents" element={<DocumentsPage />} />
+              <Route path="documents/:id" element={<DocumentReaderPage />} />
+              <Route path="chat" element={<ChatPage />} />
+              <Route path="summaries" element={<SummariesPage />} />
+              <Route path="flashcards" element={<FlashcardsPage />} />
+              <Route path="quizzes" element={<QuizzesPage />} />
+              <Route path="highlights" element={<HighlightsPage />} />
+              <Route path="progress" element={<ProgressPage />} />
+              <Route path="planner" element={<PlannerPage />} />
+              <Route path="pomodoro" element={<PomodoroPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
           </Route>
-        </Route>
 
-        </Routes>
-      </BrowserRouter>
-    </AppProvider>
+          </Routes>
+        </BrowserRouter>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

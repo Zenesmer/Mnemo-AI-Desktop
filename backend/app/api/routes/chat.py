@@ -5,15 +5,21 @@ from app.db.database import get_db
 from app.db.models import Conversation, Message
 from app.schemas.chat import ChatRequest, ChatResponse, ConversationResponse, MessageResponse
 from app.services.rag_service import rag_service
+from app.core.auth import get_current_user
 
 router = APIRouter(tags=["RAG & Study Assistant"])
 
 @router.post("/chat", response_model=ChatResponse)
-def send_chat_message(payload: ChatRequest, db: Session = Depends(get_db)):
+def send_chat_message(
+    payload: ChatRequest,
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user),
+):
     try:
         result = rag_service.process_chat_message(
             db=db,
             message_text=payload.message,
+            owner_user_id=user["id"],
             conversation_id=payload.conversation_id,
             subject_id=payload.subject_id,
             document_id=payload.document_id,

@@ -1,10 +1,33 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
 
+async function requestBlob(endpoint) {
+  const token = localStorage.getItem("mnemo_token");
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    const responseText = await response.text();
+    let detail = responseText || `HTTP ${response.status}`;
+    try {
+      const errorJson = JSON.parse(responseText);
+      detail = errorJson.detail || errorJson.message || responseText;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    throw new Error(detail);
+  }
+  return response.blob();
+}
+
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
   const headers = {
     ...options.headers,
   };
+  const token = localStorage.getItem("mnemo_token");
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   // Only set Content-Type to JSON if body is not FormData
   if (!(options.body instanceof FormData)) {
@@ -37,10 +60,17 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
-  // System Health
+  // Authentication
+  login: (data) => request("/auth/login", { method: "POST", body: JSON.stringify(data) }),
+  register: (data) => request("/auth/register", { method: "POST", body: JSON.stringify(data) }),
+
+  // System Health & AI Model Management
   getHealth: () => request("/health"),
   getDbHealth: () => request("/health/db"),
   getAiHealth: () => request("/health/ai"),
+  getModelConfig: () => request("/ai/models"),
+  updateModelConfig: (payload) => request("/ai/models", { method: "PUT", body: JSON.stringify(payload) }),
+  testActiveModel: () => request("/ai/models/test", { method: "POST" }),
 
   // Subjects & Topics
   getSubjects: () => request("/subjects"),
@@ -54,8 +84,11 @@ export const api = {
   getDocuments: (subjectId = null) => request(`/documents${subjectId ? `?subject_id=${subjectId}` : ""}`),
   getDocument: (id) => request(`/documents/${id}`),
   uploadDocument: (formData) => request("/documents/upload", { method: "POST", body: formData }),
+  updateDocumentContent: (id, formData) => request(`/documents/${id}/content`, { method: "PUT", body: formData }),
+  reindexDocument: (id) => request(`/documents/${id}/reindex`, { method: "POST" }),
   deleteDocument: (id) => request(`/documents/${id}`, { method: "DELETE" }),
   getDocumentChunks: (id) => request(`/documents/${id}/chunks`),
+
 
   // RAG Chat & Assistant
   sendMessage: (payload) => request("/chat", { method: "POST", body: JSON.stringify(payload) }),

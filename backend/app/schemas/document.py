@@ -1,6 +1,6 @@
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 class DocumentChunkResponse(BaseModel):
     id: int
@@ -32,6 +32,7 @@ class DocumentResponse(BaseModel):
     updated_at: datetime
     subject_name: Optional[str] = None
     topic_name: Optional[str] = None
+    source_metadata: Optional[Dict[str, Any]] = None
 
     class Config:
         from_attributes = True

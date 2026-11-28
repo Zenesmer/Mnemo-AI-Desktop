@@ -1,21 +1,16 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../services/api";
 import { useApp } from "../context/AppContext";
 import {
   Upload,
   FileText,
-  FileCode,
-  FileSpreadsheet,
+  Presentation,
   Trash2,
   BookOpen,
-  Sparkles,
   BotMessageSquare,
-  AlertCircle,
   CheckCircle,
-  Clock,
-  Filter,
-  Plus
+  Clock
 } from "lucide-react";
 
 export default function DocumentsPage() {
@@ -35,6 +30,7 @@ export default function DocumentsPage() {
 
   const closeUploadModal = () => {
     setShowUploadModal(false);
+    setUploadFile(null);
     setSearchParams({});
   };
 
@@ -55,8 +51,33 @@ export default function DocumentsPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, [selectedSubjectFilter]);
+    let active = true;
+    async function fetchData() {
+      try {
+        const [docs, subs] = await Promise.all([
+          api.getDocuments(selectedSubjectFilter || null),
+          api.getSubjects(),
+        ]);
+        if (active) {
+          setDocuments(docs);
+          setSubjects(subs);
+        }
+      } catch (err) {
+        if (active) {
+          showToast(err.message || "Failed to load documents", "error");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchData();
+    return () => {
+      active = false;
+    };
+  }, [selectedSubjectFilter, showToast]);
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -91,6 +112,7 @@ export default function DocumentsPage() {
     }
   };
 
+
   const handleDelete = async (id, name) => {
     if (!window.confirm(`Delete '${name}' and its vector retrieval embeddings?`)) {
       return;
@@ -119,7 +141,7 @@ export default function DocumentsPage() {
         <div>
           <h2 style={{ fontSize: "1.3rem", fontWeight: 700 }}>Document Library</h2>
           <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>
-            Upload syllabus, lecture notes, textbook chapters, and assignments (PDF, DOCX, TXT).
+            Upload study materials (PDF, DOCX, PPTX, TXT).
           </p>
         </div>
 
@@ -127,7 +149,10 @@ export default function DocumentsPage() {
           {/* Subject Filter */}
           <select
             value={selectedSubjectFilter}
-            onChange={(e) => setSelectedSubjectFilter(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setSelectedSubjectFilter(e.target.value);
+            }}
             className="select"
             style={{ width: "200px" }}
           >
@@ -192,7 +217,7 @@ export default function DocumentsPage() {
                     flexShrink: 0,
                   }}
                 >
-                  <FileText size={22} />
+                  {doc.file_type === "pptx" ? <Presentation size={22} /> : <FileText size={22} />}
                 </div>
                 <div>
                   <h4 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-primary)" }}>
@@ -203,12 +228,20 @@ export default function DocumentsPage() {
                     <span>•</span>
                     <span>{formatBytes(doc.file_size)}</span>
                     <span>•</span>
-                    <span>{doc.total_pages} {doc.total_pages === 1 ? "page" : "pages"}</span>
+                    <span>{`${doc.total_pages} ${doc.file_type === "pptx"
+                        ? (doc.total_pages === 1 ? "slide" : "slides")
+                        : (doc.total_pages === 1 ? "page" : "pages")}`}</span>
                     <span>•</span>
                     <span>{doc.total_chunks} vector chunks</span>
                   </div>
                 </div>
               </div>
+
+              {doc.status === "failed" && doc.error_message && (
+                <p style={{ width: "100%", color: "var(--danger)", fontSize: "0.78rem" }}>
+                  {doc.error_message}
+                </p>
+              )}
 
               {/* Status and Subject Tags */}
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -297,27 +330,35 @@ export default function DocumentsPage() {
         <div className="modal-overlay" onClick={() => !isUploading && closeUploadModal()}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "8px" }}>
-              Upload Study Material
+              Add Study Source
             </h3>
             <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "20px" }}>
-              Documents are automatically processed, chunked, and embedded into the ChromaDB vector database with page numbers preserved.
+              Files are processed locally and indexed for grounded AI answers.
             </p>
 
-            <form onSubmit={handleUpload} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <form
+              onSubmit={handleUpload}
+              style={{ display: "flex", flexDirection: "column", gap: "16px" }}
+            >
               <div>
                 <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, marginBottom: "6px" }}>
-                  Select File (PDF, DOCX, TXT) *
+                  Select File (PDF, DOCX, PPTX, TXT) *
                 </label>
                 <input
                   type="file"
                   required
-                  accept=".pdf,.docx,.txt"
+                  accept=".pdf,.docx,.pptx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain"
                   onChange={(e) => setUploadFile(e.target.files[0])}
                   className="input"
                   style={{ cursor: "pointer" }}
                 />
+                {uploadFile && (
+                  <p style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "6px" }}>
+                    {uploadFile.name} · {(uploadFile.size / (1024 * 1024)).toFixed(2)} MB
+                  </p>
+                )}
                 <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "4px" }}>
-                  Max size: 25MB. PDF text must be selectable (scanned PDFs without OCR are not supported).
+                  Max size: 25MB. Selectable PDF text and PPTX text, including slide titles and tables, are extracted; scanned PDFs, embedded slide images, and diagrams are not processed.
                 </p>
               </div>
 
@@ -373,7 +414,9 @@ export default function DocumentsPage() {
                   Cancel
                 </button>
                 <button type="submit" disabled={isUploading} className="btn btn-primary">
-                  {isUploading ? "Extracting & Embedding..." : "Upload & Index"}
+                  {isUploading
+                    ? "Extracting & Embedding..."
+                    : "Upload & Index"}
                 </button>
               </div>
             </form>

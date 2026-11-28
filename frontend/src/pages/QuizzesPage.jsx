@@ -33,6 +33,7 @@ export default function QuizzesPage() {
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
   const [questionCount, setQuestionCount] = useState(5);
   const [questionType, setQuestionType] = useState("mcq");
+  const [difficulty, setDifficulty] = useState("mixed");
   const [documents, setDocuments] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [generating, setGenerating] = useState(false);
@@ -120,6 +121,7 @@ export default function QuizzesPage() {
         subject_id: selectedSubjectId ? parseInt(selectedSubjectId) : null,
         question_count: parseInt(questionCount),
         question_type: questionType,
+        difficulty,
       });
 
       showToast("Quiz generated successfully!", "success");
@@ -613,6 +615,22 @@ export default function QuizzesPage() {
                     <option value="mixed">Mixed Types</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, marginBottom: "4px" }}>
+                  Difficulty Level
+                </label>
+                <select
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value)}
+                  className="select"
+                >
+                  <option value="mixed">Mixed (Basic, Intermediate & Advanced)</option>
+                  <option value="basic">Basic (Definitions & Direct Facts)</option>
+                  <option value="intermediate">Intermediate (Concepts & Comparisons)</option>
+                  <option value="advanced">Advanced (Application & Analysis)</option>
+                </select>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>

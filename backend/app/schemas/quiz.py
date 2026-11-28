@@ -35,6 +35,7 @@ class QuizGenerateRequest(BaseModel):
     topic_id: Optional[int] = None
     question_count: int = Field(default=5, ge=3, le=20)
     question_type: str = Field(default="mcq", pattern="^(mcq|true_false|mixed)$")
+    difficulty: str = Field(default="mixed", pattern="^(basic|intermediate|advanced|mixed)$")
 
 class QuizAnswerSubmission(BaseModel):
     question_id: int

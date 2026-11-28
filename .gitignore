@@ -58,3 +58,13 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 
+# Ollama model files
+*.gguf
+ollama_models/
+
+# Electron builds and installers
+frontend/release*/
+frontend/dist/
+frontend/out/
+*.exe
+*.asar

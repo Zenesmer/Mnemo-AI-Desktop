@@ -1,11 +1,6 @@
 from contextlib import asynccontextmanager, closing
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-import os
 import sqlite3
 
-import jwt
-from pwdlib import PasswordHash
 from fastapi import (
     Depends,
     FastAPI,
@@ -13,8 +8,16 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import text
+from app.core.auth import (
+    get_connection,
+    get_current_user,
+    make_access_token,
+    password_hasher,
+    get_registered_user_ids,
+)
+from app.api.routes.ai import router as ai_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.flashcards import router as flashcards_router
@@ -23,18 +26,37 @@ from app.api.routes.quizzes import router as quizzes_router
 from app.api.routes.subjects import router as subjects_router
 from app.api.routes.study import router as study_router
 from app.api.routes.summaries import router as summaries_router
-from app.db.database import Base, engine
+from app.db.database import (
+    Base,
+    SessionLocal,
+    engine,
+    ensure_document_owner_column,
+    ensure_document_source_metadata_column,
+)
 import app.db.models
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_document_source_metadata_column()
+    ensure_document_owner_column()
+    user_ids = get_registered_user_ids()
+    if user_ids:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE documents SET owner_user_id = :owner_id "
+                    "WHERE owner_user_id IS NULL"
+                ),
+                {"owner_id": user_ids[-1]},
+            )
     yield
 
 
 app = FastAPI(title="Mnemo AI API", lifespan=lifespan)
 app.include_router(health_router, prefix="/api")
+app.include_router(ai_router, prefix="/api")
 app.include_router(subjects_router, prefix="/api")
 app.include_router(documents_router, prefix="/api")
 app.include_router(chat_router, prefix="/api")
@@ -51,53 +73,12 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:5174",
         "http://127.0.0.1:5174",
+        "http://127.0.0.1:4174",
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Local development database. It will be created automatically.
-DB_PATH = Path(__file__).resolve().parent.parent / "mnemo.db"
-
-# Set MNEMO_SECRET_KEY in your terminal before running the backend.
-# The fallback is ONLY for local development.
-SECRET_KEY = os.getenv(
-    "MNEMO_SECRET_KEY",
-    "local-development-only-change-before-deployment",
-)
-ALGORITHM = "HS256"
-TOKEN_EXPIRE_MINUTES = 60
-
-password_hasher = PasswordHash.recommended()
-bearer_scheme = HTTPBearer(auto_error=False)
-
-
-# ---------- DATABASE ----------
-
-def get_connection():
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-    return connection
-
-
-def initialize_database():
-    with closing(get_connection()) as connection:
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        connection.commit()
-
-
-initialize_database()
-
 
 # ---------- REQUEST AND RESPONSE MODELS ----------
 
@@ -125,18 +106,6 @@ class AuthResponse(BaseModel):
 
 # ---------- AUTHENTICATION HELPERS ----------
 
-def make_access_token(user_id: int) -> str:
-    expires = datetime.now(timezone.utc) + timedelta(
-        minutes=TOKEN_EXPIRE_MINUTES
-    )
-
-    return jwt.encode(
-        {"sub": str(user_id), "exp": expires},
-        SECRET_KEY,
-        algorithm=ALGORITHM,
-    )
-
-
 def make_auth_response(user):
     return {
         "access_token": make_access_token(user["id"]),
@@ -146,53 +115,6 @@ def make_auth_response(user):
             "email": user["email"],
             "created_at": user["created_at"],
         },
-    }
-
-
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(
-        bearer_scheme
-    ),
-):
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Please log in to continue.",
-        )
-
-    try:
-        payload = jwt.decode(
-            credentials.credentials,
-            SECRET_KEY,
-            algorithms=[ALGORITHM],
-        )
-        user_id = int(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Your session is invalid or expired. Please log in again.",
-        )
-
-    with closing(get_connection()) as connection:
-        user = connection.execute(
-            """
-            SELECT id, email, created_at
-            FROM users
-            WHERE id = ?
-            """,
-            (user_id,),
-        ).fetchone()
-
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account not found.",
-        )
-
-    return {
-        "id": user["id"],
-        "email": user["email"],
-        "created_at": user["created_at"],
     }
 
 

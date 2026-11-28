@@ -21,6 +21,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState([]);
   const [inputQuery, setInputQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [aiStatus, setAiStatus] = useState(null);
 
   // Filters & Modes
   const [subjects, setSubjects] = useState([]);
@@ -43,14 +44,16 @@ export default function ChatPage() {
   useEffect(() => {
     async function init() {
       try {
-        const [subs, docs, convs] = await Promise.all([
+        const [subs, docs, convs, aiHealth] = await Promise.all([
           api.getSubjects(),
           api.getDocuments(),
           api.getConversations(),
+          api.getAiHealth(),
         ]);
         setSubjects(subs);
         setDocuments(docs);
         setConversations(convs);
+        setAiStatus(aiHealth);
 
         if (convs.length > 0) {
           setActiveConversationId(convs[0].id);
@@ -292,6 +295,22 @@ export default function ChatPage() {
             </select>
           </div>
 
+          {aiStatus && (
+            <span
+              title={aiStatus.message}
+              style={{
+                marginLeft: "auto",
+                fontSize: "0.72rem",
+                fontWeight: 700,
+                color: aiStatus.ai_ready ? "var(--success)" : "var(--warning)",
+              }}
+            >
+              {aiStatus.ai_ready
+                ? `${aiStatus.selected_provider === "ollama" ? `Ollama (${aiStatus.selected_local_model || aiStatus.ollama?.model || "qwen3:8b"})` : "Gemini"} · Ready`
+                : `${aiStatus.selected_provider === "ollama" ? `Ollama (${aiStatus.selected_local_model || "qwen3:8b"})` : "AI"} · Not Ready`}
+            </span>
+          )}
+
           {/* Explanation Mode Buttons */}
           <div style={{ display: "flex", gap: "6px" }}>
             {[
@@ -428,7 +447,7 @@ export default function ChatPage() {
                                   📄 {src.document_name}
                                 </span>
                                 <span style={{ color: "var(--primary)", fontWeight: 600, fontSize: "0.72rem" }}>
-                                  Page {src.page_number}
+                                  {src.source_type === "pptx" ? "Slide" : "Page"} {src.page_number}
                                 </span>
                               </div>
                               <p style={{ color: "var(--text-secondary)", fontSize: "0.76rem", fontStyle: "italic" }}>
